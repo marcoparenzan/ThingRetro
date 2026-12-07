@@ -254,7 +254,7 @@ else
     string editName = "";
     ElementReference editInput;
 
-    static readonly string[] TextFiles = [".asm", ".a", ".s", ".inc", ".bas", ".json", ".txt", ".md", ".cfg"];
+    ThingCommodore.Build.EditorSettings editorSettings = ThingCommodore.Build.EditorSettings.Default;
 
     protected override void OnParametersSet()
     {
@@ -262,9 +262,10 @@ else
         {
             project = Store.Open(Name);
             tree = project.Tree();
+            editorSettings = project.Editor;
             error = null;
         }
-        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is ArgumentException or IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
         {
             error = e.Message;
         }
@@ -282,9 +283,9 @@ else
                 descriptions = ThingMOS.Asm.InstructionSet.Descriptions,
             });
             editorReady = true;
-            // The main source opens by itself
-            if (tree!.Children.FirstOrDefault(e => e.Name.Equals("main.asm", StringComparison.OrdinalIgnoreCase)) is { } main)
-                await Open(main.Path);
+            // startupFile is an editor selection, not the output to run.
+            string? startup = editorSettings.StartupFile ?? (File.Exists(project.FullPath("main.asm")) ? "main.asm" : null);
+            if (startup is not null) await Open(startup);
             StateHasChanged();
         }
         if (editMode is not null) await editInput.FocusAsync();
@@ -308,7 +309,7 @@ else
         }
     };
 
-    static string FileIcon(string name) => Path.GetExtension(name).ToLowerInvariant() switch
+    string FileIcon(string name) => editorSettings.IsSource(name) && !Path.GetExtension(name).Equals(".bas", StringComparison.OrdinalIgnoreCase) ? "⚙" : Path.GetExtension(name).ToLowerInvariant() switch
     {
         ".asm" or ".a" or ".s" or ".inc" => "⚙",
         ".bas" => "📝",
@@ -356,7 +357,7 @@ else
         await Open(asset);
     }
 
-    static bool IsText(string path) => TextFiles.Contains(Path.GetExtension(path).ToLowerInvariant());
+    bool IsText(string path) => editorSettings.IsText(path);
 
     async Task Open(string path)
     {
@@ -372,7 +373,7 @@ else
             string text;
             try { text = project.ReadText(path); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Report(e.Message); return; }
-            await JS.InvokeVoidAsync("thing65Studio.open", path, text);
+            await JS.InvokeVoidAsync("thing65Studio.open", path, text, editorSettings.Language(path));
             tabs.Add(path);
         }
         await Show(path);
@@ -387,8 +388,8 @@ else
 
     // Which tabs Monaco shows: text files, except graphics assets and regions, which have their own editors;
     // anything else is binary: PNG pictures in the image viewer, the rest in the hex viewer
-    static bool IsMonaco(string? path) => path is not null && IsText(path) && !IsGraphics(path) && !IsRegion(path);
-    static bool IsBinary(string path) => !IsText(path) && !IsGraphics(path) && !IsRegion(path);
+    bool IsMonaco(string? path) => path is not null && IsText(path) && !IsGraphics(path) && !IsRegion(path);
+    bool IsBinary(string path) => !IsText(path) && !IsGraphics(path) && !IsRegion(path);
     static bool IsImage(string path) => path.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
 
     readonly Dictionary<string, HexViewer> hexViewers = [];

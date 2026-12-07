@@ -11,14 +11,14 @@ namespace ThingCommodore.Build;
 // The assembler's processor is the 6510 of the C64 unless the caller (or a "!cpu" line in the source) says otherwise: the C65's 4510 is Cpu.Csg4510
 public static class ProgramBuilder
 {
-    public static byte[] Build(string sourcePath, Cpu cpu = Cpu.Mos6510)
+    public static byte[] Build(string sourcePath, Cpu cpu = Cpu.Mos6510, EditorSettings? editor = null)
     {
         string text = File.ReadAllText(sourcePath);
         return Path.GetExtension(sourcePath).ToLowerInvariant() switch
         {
             ".bas" => BasicTokenizer.Tokenize(text),
-            ".asm" or ".a" or ".s" => Assemble(sourcePath, text, cpu).Prg,
-            _ => throw new NotSupportedException($"{Path.GetFileName(sourcePath)}: only .asm and .bas sources can be built"),
+            _ when (editor ?? EditorSettings.Default).IsSource(sourcePath) => Assemble(sourcePath, text, cpu).Prg,
+            _ => throw new NotSupportedException($"{Path.GetFileName(sourcePath)}: expected a recognized assembly or .bas source"),
         };
     }
 
@@ -46,6 +46,9 @@ public sealed class BuildManifest
     public List<string> Assets { get; set; } = [];
 
     [JsonIgnore]
+    public EditorSettings Editor { get; private set; } = EditorSettings.Default;
+
+    [JsonIgnore]
     public string Folder { get; private set; } = "";
 
     static readonly JsonSerializerOptions Options = new()
@@ -57,9 +60,13 @@ public sealed class BuildManifest
 
     public static BuildManifest Load(string path)
     {
-        var manifest = JsonSerializer.Deserialize<BuildManifest>(File.ReadAllText(path), Options)
+        string json = File.ReadAllText(path);
+        var manifest = JsonSerializer.Deserialize<BuildManifest>(json, Options)
             ?? throw new InvalidDataException($"{path}: empty manifest");
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         manifest.Folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        manifest.Editor = EditorSettings.FromManifest(document.RootElement);
+        manifest.Editor.ValidateStartupFile(manifest.Folder);
         return manifest;
     }
 
@@ -91,7 +98,7 @@ public sealed class BuildManifest
             return CrtWriter.Build(cartridge.Name, cartridge.Type, cartridge.ExromActive, cartridge.GameActive, chips);
         }
         if (output.Source is null) throw new InvalidDataException($"{output.File}: no source and no cartridge");
-        return ProgramBuilder.Build(PathOf(output.Source), ProcessorOfSources());
+        return ProgramBuilder.Build(PathOf(output.Source), ProcessorOfSources(), Editor);
     }
 }
 

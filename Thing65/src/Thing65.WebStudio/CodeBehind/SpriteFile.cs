@@ -49,7 +49,7 @@ public static class SpriteFile
         var word = new Regex($@"(?<![\w.@]){Regex.Escape(oldName)}(?!\w)");
         int changes = 0;
         foreach (string file in Directory.EnumerateFiles(project.Folder, "*.*", SearchOption.AllDirectories)
-                     .Where(f => Path.GetExtension(f).ToLowerInvariant() is ".asm" or ".a" or ".s" or ".inc"))
+                     .Where(f => project.Editor.IsSource(f) || Path.GetExtension(f).Equals(".inc", StringComparison.OrdinalIgnoreCase)))
         {
             string text = File.ReadAllText(file);
             int count = word.Matches(text).Count;

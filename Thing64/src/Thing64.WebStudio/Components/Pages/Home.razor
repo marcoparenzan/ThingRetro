@@ -21,6 +21,16 @@
                     Create project
                 </button>
             </form>
+            <details class="mt-5">
+                <summary class="cursor-pointer text-chip-300">Import existing project</summary>
+                <p class="mt-2 text-sm">Local server folder, edited in place. No copying or automatic build. An optional source creates a new manifest; leave it empty to preserve an existing manifest.</p>
+                <form class="mt-3 flex flex-wrap gap-3" @onsubmit="Import">
+                    <input aria-label="Imported project name" @bind="importName" placeholder="Project name" class="rounded-lg bg-night-800 p-2" />
+                    <input aria-label="Existing server folder" @bind="importFolder" placeholder="Existing folder on this server" class="min-w-64 flex-1 rounded-lg bg-night-800 p-2" />
+                    <input aria-label="Optional source" @bind="importSource" placeholder="Optional source: src/game.s" class="rounded-lg bg-night-800 p-2" />
+                    <button type="submit" class="rounded-lg bg-chip-400 px-4 py-2 text-night-900">Import project</button>
+                </form>
+            </details>
             @if (error is not null) { <p class="mt-3 text-sm text-red-300">@error</p> }
         </section>
 
@@ -52,6 +62,17 @@
 @code {
     IReadOnlyList<ProjectSummary> projects = [];
     string newName = "";
+    string importName = "", importFolder = "", importSource = "";
+
+    void Import()
+    {
+        try
+        {
+            var project = Store.ImportFolder(importName, importFolder, importSource);
+            Navigation.NavigateTo(ProjectUrl(project.Name));
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { error = e.Message; }
+    }
     string? error;
 
     protected override void OnInitialized() => projects = Store.List();

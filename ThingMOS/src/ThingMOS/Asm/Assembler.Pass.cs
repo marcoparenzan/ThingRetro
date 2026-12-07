@@ -59,7 +59,7 @@ public static partial class Assembler
             if (highest < 0) return new Result((ushort)firstOrigin.Value, [], symbols);
             var bytes = new byte[highest - lowest + 1];
             for (int a = lowest; a <= highest; a++) bytes[a - lowest] = written[a] ? memory[a] : (byte)initmem;
-            return new Result((ushort)lowest, bytes, symbols);
+            return new Result((ushort)lowest, bytes, symbols) { WrittenBytes = Enumerable.Range(lowest, bytes.Length).Select(a => written[a]).ToArray() };
         }
 
         void Execute(List<Node> nodes)

@@ -303,8 +303,9 @@ public sealed class ProgramImage(Assembler.Result result)
     public static ProgramImage Assemble(Project project)
     {
         string manifest = Path.Combine(project.Folder, Project.ManifestName);
-        string source = "main.asm";
-        if (File.Exists(manifest) && BuildManifest.Load(manifest).Outputs.FirstOrDefault(o => o.Source?.EndsWith(".asm", StringComparison.OrdinalIgnoreCase) == true) is { } output)
+        var settings = project.Editor;
+        string source = settings.StartupFile is { } startup && settings.IsSource(startup) && !startup.EndsWith(".bas", StringComparison.OrdinalIgnoreCase) ? startup : "main.asm";
+        if (File.Exists(manifest) && BuildManifest.Load(manifest).Outputs.FirstOrDefault(o => o.Source is { } path && settings.IsSource(path) && !path.EndsWith(".bas", StringComparison.OrdinalIgnoreCase)) is { } output)
             source = output.Source!;
         return new ProgramImage(ProgramBuilder.Assemble(project.FullPath(source), cpu: ThingMOS.Asm.Cpu.Csg4510));
     }

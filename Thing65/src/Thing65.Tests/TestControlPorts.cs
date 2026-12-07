@@ -91,7 +91,7 @@ public sealed class ControlPortTests
         var joystick = new Joystick();
         board.ControlPort2.Plug(joystick);
 
-        Assert.ThrowsException<InvalidOperationException>(() => board.ControlPort2.Plug(new Paddles()));
+        Assert.ThrowsExactly<InvalidOperationException>(() => board.ControlPort2.Plug(new Paddles()));
         Assert.AreSame(joystick, board.ControlPort2.Unplug());
         Assert.IsTrue(board.ControlPort2.IsEmpty);
     }

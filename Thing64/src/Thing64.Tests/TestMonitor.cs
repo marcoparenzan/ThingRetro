@@ -76,7 +76,7 @@ public sealed class MonitorTests
         var board = NewBoard();
         using var cable = new MonitorCable(board.VideoOut, new RecordingScreen());
 
-        Assert.ThrowsException<InvalidOperationException>(() => new MonitorCable(board.VideoOut, new RecordingScreen()));
+        Assert.ThrowsExactly<InvalidOperationException>(() => new MonitorCable(board.VideoOut, new RecordingScreen()));
     }
 
     [TestMethod]

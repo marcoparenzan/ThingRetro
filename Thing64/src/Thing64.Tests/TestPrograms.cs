@@ -50,8 +50,8 @@ public sealed class ProgramLoadingTests
     {
         var board = NewBoard();
 
-        Assert.ThrowsException<ArgumentException>(() => board.LoadPrg(new byte[] { 0x01, 0x08 }));
-        Assert.ThrowsException<ArgumentException>(() => board.LoadPrg(new byte[] { 0xFF, 0xFF, 0x01, 0x02 }));
+        Assert.ThrowsExactly<ArgumentException>(() => board.LoadPrg(new byte[] { 0x01, 0x08 }));
+        Assert.ThrowsExactly<ArgumentException>(() => board.LoadPrg(new byte[] { 0xFF, 0xFF, 0x01, 0x02 }));
     }
 
     [TestMethod]
@@ -147,6 +147,6 @@ public sealed class ProgramLoadingTests
     {
         var board = NewBoard();
 
-        Assert.ThrowsException<ArgumentException>(() => board.TypeText("12345678901"));
+        Assert.ThrowsExactly<ArgumentException>(() => board.TypeText("12345678901"));
     }
 }

@@ -26,8 +26,7 @@
 
   <!-- Logo and icons from images/ of the repository, served from img/ -->
   <ItemGroup>
-    <Content Include="..\..\images\logos\thing65-logo-600x200.png;..\..\images\icons\thing65-chip-16.png;..\..\images\icons\thing65-chip-32.png;..\..\images\icons\thing65-chip-256.png"
-             Link="wwwroot\img\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\images\logos\thing65-logo-600x200.png;..\..\images\icons\thing65-chip-16.png;..\..\images\icons\thing65-chip-32.png;..\..\images\icons\thing65-chip-256.png" Link="wwwroot\img\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The C65 ROMs are copyrighted and are not published with the site: the user loads them once from disk.

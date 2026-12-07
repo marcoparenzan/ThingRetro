@@ -133,7 +133,7 @@ public sealed class Assembler4510Tests
     public void WordBranch_ShouldReachFurtherThanTheByteOne()
     {
         string far = "* = $2000\n bne away\n* = $2200\naway: nop\n";
-        Assert.ThrowsException<AssemblerException>(() => Assembler.Assemble(far, "t", cpu: Cpu.Csg4510));
+        Assert.ThrowsExactly<AssemblerException>(() => Assembler.Assemble(far, "t", cpu: Cpu.Csg4510));
 
         var result = Assembler.Assemble("* = $2000\n lbne away\n* = $2200\naway: nop\n", "t", cpu: Cpu.Csg4510);
         Assert.AreEqual(0xD3, result.Bytes[0]);
@@ -147,7 +147,7 @@ public sealed class Assembler4510Tests
     [TestMethod]
     public void The6510_ShouldNotKnowTheNewInstructions()
     {
-        Assert.ThrowsException<AssemblerException>(() => Assembler.Assemble("* = $2000\n ldz #5\n", "t"));
+        Assert.ThrowsExactly<AssemblerException>(() => Assembler.Assemble("* = $2000\n ldz #5\n", "t"));
     }
 
     [TestMethod]
@@ -161,7 +161,7 @@ public sealed class Assembler4510Tests
     [TestMethod]
     public void CpuDirective_WithAnUnknownProcessor_ShouldFail()
     {
-        Assert.ThrowsException<AssemblerException>(() => Assembler.Assemble("!cpu 65816\n", "t"));
+        Assert.ThrowsExactly<AssemblerException>(() => Assembler.Assemble("!cpu 65816\n", "t"));
     }
 
     [TestMethod]

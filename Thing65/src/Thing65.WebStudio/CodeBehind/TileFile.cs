@@ -24,7 +24,7 @@ public static partial class TileFile
     }
 
     static IEnumerable<string> Sources(Project project) =>
-        Directory.EnumerateFiles(project.Folder, "*.asm", SearchOption.AllDirectories)
+        Directory.EnumerateFiles(project.Folder, "*", SearchOption.AllDirectories).Where(project.Editor.IsSource)
             .Where(f => !Path.GetRelativePath(project.Folder, f).Split(Path.DirectorySeparatorChar).Any(p => p.StartsWith('.')));
 
     // The data lines between a label of the region and the next label become one .byte line with these values
