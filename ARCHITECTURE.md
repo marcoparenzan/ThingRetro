@@ -1,5 +1,64 @@
 # ThingRetro architecture
 
+## MARIA indirect layout
+
+`MariaIndirectLayout` generates eight-line DLL zones and extended indirect display-list objects. Palette runs refer to character-code bytes embedded after each list terminator. Graphics use eight 256-byte pages, reversed to match descending zone offsets; CHARBASE alignment, CWIDTH references, line-RAM capacity, bank windows, vectors, overlaps and holey suppression are validated. Map preview uses the same byte/register-index codec as tile preview. The existing three-segment linker path remains sufficient because map bytes belong to the list segment. This is software-validated against the core, not a new hardware timing claim.
+
+## MARIA sprite sheets
+
+`MariaSpriteSheet` in Build owns scanline-major sprite data, frame identity, animation frame references, mode constraints and palette metadata. Painting/fill and transforms are model operations, tested outside Razor. Deletion updates references and removes animations left empty. The codec enforces paired color attributes in 320D. Per-frame previews adapt sprite bytes to the existing validated MARIA tile/layout generator, preserving its bounds and rejecting unsupported sizes.
+
+`MariaSpriteEditor` follows the Thing64 SpriteEditor toolbar, 256px gallery/animation column, drawing area and preview geometry. Hardware-dependent mode/dimension/palette controls replace fixed C64 assumptions. Animation and clipboard browser APIs live in a disposable ES-module instance; animation timers do not send frame-by-frame SignalR updates. PNG paste exhaustively selects the nearest representable byte using the chosen palette, preserving hardware packing constraints. Sprite exports describe independent frame layouts; there is no implicit animation runtime, bank selection or linker integration for a whole sheet.
+
+## Atari build library and CLI
+
+`ThingVCS7800/src/ThingVCS7800.Build` now owns ProjectCompiler, LinearLinker, BankLinker, FarCallAbi, CodeSectionPlanner, RomSectionAllocator, RomDiagnostics, VerifiedRomWriter, the non-Razor Graphics code, project file access and templates. It has no ASP.NET reference. `IProjectFiles` exposes confined paths and source reads to the compiler. Studio's ProjectStore remains in the web application; project file/model classes moved to Build. Existing namespaces are retained for API compatibility, with a regression checking the actual owning assembly and absence of ASP.NET references. CartridgeBuilder replaces the low-level StudioCompiler role; StudioCompiler remains a compatibility subclass.
+
+`ThingVCS7800.Cli` references Build, not WebStudio, and exposes build/asm/inspect/run. It uses plain console output rather than the planned Spectre UI. Run launches an explicitly configured desktop executable; no global tool installation is performed. The embedded atari7800.inc is copied into new Studio projects. HTTP smoke validation starts a short-lived Release Studio, checks the published same-origin Computer and assets, then stops the process. It does not execute browser JavaScript or validate visuals/audio.
+
+## Speed — Phase 2 measured baseline
+
+The Release desktop-JIT benchmark connects the common monitor and audio path, warms 30 frames and measures 600. NTSC fixtures currently achieve 1.64x–2.40x nominal real time (Summer Games 98.51 fps, 1.64x). The measured loop allocates 571–586 MB per fixture; the >=3x and allocation-free targets are not met.
+
+An already-installed dotnet-trace sampled-thread-time capture attributes 64.63% exclusive samples to Board.Tick and 22.27% to VideoPort.Present. JIT inlining affects sampled attribution; allocation origins still need inspection. The first optimization removes TIA AudioLevel LINQ enumeration by reading its two channels directly. It reduces measured 600-frame allocation to zero for backdrop/TIA and 15.1 MB for graphics fixtures. Golden hashes are unchanged; repeated throughput runs varied and do not establish a speed-up. MARIA rendering now uses two 256-entry tables generated once from the unchanged color formula, selected at render time. Exhaustive RGB comparisons and golden hashes agree; warmed common RGB presentation allocates nothing. A refreshed sampled profile attributes 2.21% exclusive samples to VideoPort.Present versus the original 22.27%. Latest unprofiled NTSC fixtures reach 1.78x–2.54x, still below 3x; timings remain variable. The DMA iterator is now reused between completed lines via an end-of-line marker, while reset, bus removal and interrupted traversals discard it. Existing yields and live fetch order are preserved. Steady-state allocation is now zero in all eight NTSC and forced-PAL 600-frame fixtures, including local Summer Games, with zero GC. Startup/reset/diagnostic tracing are not allocation-free. Latest NTSC measures 2.42x–4.42x and PAL 2.34x–4.01x; >=3x for every case remains unmet. Full PAL workload measurement is done, not PAL game compatibility or browser performance validation. Optional audio interfaces are now resolved on socket insertion and cleared on removal; each clock consults the current cached contract, including replacement during a slot. Pin sampling/order is unchanged. Subsequent NTSC timing runs were slower and variable (local Summer Games 67.90 then 90.54 fps); no speed-up is established for this cast-hoisting change. Three repetitions with process CPU/wall accounting are now recorded for every fixture in NTSC and forced PAL: process CPU and wall time closely track (~0.95–1.01 cores), without identifying the cause of variation. NTSC fixture medians reach 3.74x–5.05x; PAL 4.63x–5.02x. Outliers remain below 3x (NTSC backdrop 2.93x; PAL indirect 2.54x), so guaranteed >=3x is not established. All 48 measured runs allocate zero bytes and collect no GC. Reports are vcs7800-bench-cpu-wall.txt and vcs7800-bench-cpu-wall-pal.txt. This increment changes instrumentation, not the core. Reports/traces are outside the repository under `D:\Dev\BuildArtifacts\logs`; golden hashes remain unchanged. Browser measurements are not done; forced-PAL desktop results are recorded in ROADMAP.
+
+## Browser host foundation — Phase 3 in progress
+
+`BrowserMachine` is a single-owner host in A7800 for forthcoming browser exports. It composes the same DevelopmentComputer with BufferedMonitor/MonitorCable, a 44100 Hz AudioSampleBuffer/AudioCable, two common Joysticks and the board console contacts. Frame uses the existing bounded Advance path (50 ms), not a new clock algorithm. Hardware Pause/Select/Reset contacts remain distinct from emulator pause/reset commands.
+
+The audio ring retains the newest samples on overflow; 17640-sample default capacity is 400 ms. Load/reset/TV changes reconnect AudioPort to reset partial resampling blocks. Pause clears queued samples and releases buttons; it does not run clocks. Invalid cartridge input never flushes audio or replaces the previous image. Explicit frame extraction returns an RGBA copy; it is not an allocation-free export path yet.
+
+The side-effect-free inspection payload is BrowserMemorySnapshot version 1. Standalone WASM exports, page and audio worklet are implemented and locally AOT-published, but browser behavior remains unverified.
+
+### Browser snapshot version 1
+
+Fixed size: 131245 bytes. Little-endian integer fields. Offsets:
+
+| Offset | Length | Contents |
+| ---: | ---: | --- |
+| 0 | 1 | Version = 1 |
+| 1 | 65536 | Available CPU-view memory; unavailable bytes are zero |
+| 65537 | 65536 | Validity mask, 0/1 per address |
+| 131073 | 32 | MARIA register latches in $20–$3F order, not bus reads |
+| 131105 | 128 | RIOT internal RAM |
+| 131233 | 1 | Presence flags: bit 0 CPU, bit 1 MARIA, bit 2 RIOT |
+| 131234 | 7 | CPU A/X/Y/S/P and PC (u16 little endian); zero if CPU absent |
+| 131241 | 4 | Selected cartridge bank (i32 little endian); -1 = unbanked or unavailable |
+
+Board.InspectMemory follows board decoding and known BIOS overlays without updating open bus, clock or CPU access accounting. Cartridge ROM/RAM access requires ICartridgeInspection; unknown implementations and I/O (including POKEY register windows) stay unavailable. The supported 7800 Linear, MirroredRam, SuperGame, SuperGameNine, Absolute and POKEY wrapper implement it. Legacy 2600 cartridges do not yet implement this contract. Unknown BIOS implementation conservatively makes the view unavailable while its overlay is enabled.
+
+MOS6502.InspectState copies registers only; Maria.InspectRegisters returns detached latches. Snapshot arrays are detached; the encoder/decoder validate size, version, flags, bank and validity mask. Capturing explicitly allocates payload copies; it is not part of the steady-state frame loop. Snapshot tests check before/after hashes and equivalent subsequent execution, including open bus. This is an API for future exports, not browser protocol wiring yet. The existing Server web hosts are unchanged. Host tests do not validate browser playback, rendering or speed.
+
+## Atari project slice and snapshot boundary
+
+`ThingVCS7800/src/ThingVCS7800.slnx` contains the board, desktop, shared web components, both web hosts and both Atari test projects, plus ThingVCS, ThingMOS and common peripheral dependencies. One-shot UI porting tools are intentionally excluded; rerunning them can overwrite later Atari work.
+
+Memory snapshots carry 65536 optional RAM bytes, not a CPU bus decoder. Unknown I/O/ROM entries remain unavailable. The ported browser dump defaults to ASCII and labels known entries as RAM; it must not apply Commodore CPU-port banking or BASIC/KERNAL overlays. Character inspection is ASCII-only; legacy Commodore encodings have been removed. Source-contract tests check this separation; browser interaction is not yet manually validated.
+
+Standalone WebComputer now uses Blazor WebAssembly and exports BrowserMachine through JSExport. ComputerController drives requestAnimationFrame, RGB canvas, gesture-gated AudioContext/AudioWorklet, joystick keyboard/gamepad sources and same-origin host messages. The CSS is byte-identical to Thing64 and the worklet body differs only in processor name. AudioPort resamples to the selected AudioContext rate; sound/render/browser speed are not manually validated. A lightweight 32-register MARIA capture avoids full memory snapshot construction.
+
+A local Release AOT publication is available at `D:\Dev\BuildArtifacts\ThingVCS7800\web\wwwroot`. WebStudio and its embedded Computer remain Server-based until Phase 4; the standalone migration does not imply Studio integration or a new timing model.
+
 ## Common PAL/NTSC selection and Atari timing
 
 `ThingRetroEmu.Video.VideoSystem` defines Auto/Ntsc/Pal. VideoPort stores explicit selection separately from detected source metadata and announces changes. Composite Auto uses that resolved system, falling back to refresh-rate detection when metadata is absent. Existing explicit composite PAL/NTSC encoding and native-composite source standards remain separate: cables do not change CPU clocks by themselves. The common VideoMenu exposes the console switch only when a machine opts in; the Atari Computer opts in, while Thing64 timing/defaults remain unchanged.
