@@ -1,0 +1,25 @@
+<Solution>
+  <Folder Name="/Dependencies/">
+    <Project Path="../../ThingMOS/src/ThingMOS/ThingMOS.csproj" />
+    <Project Path="../../ThingRetroEmu/src/ThingRetroEmu/ThingRetroEmu.csproj" />
+    <Project Path="../../ThingRetroEmu/src/ThingRetroEmu.WinForms/ThingRetroEmu.WinForms.csproj" />
+    <Project Path="../../ThingVCS/src/ThingVCS/ThingVCS/ThingVCS.csproj" />
+  </Folder>
+  <Folder Name="/ThingVCS7800.A7800/" />
+  <Folder Name="/ThingVCS7800.Bench/">
+    <Project Path="ThingVCS7800.Bench/ThingVCS7800.Bench/ThingVCS7800.Bench.csproj" />
+  </Folder>
+  <Folder Name="/ThingVCS7800.Cli/">
+    <Project Path="ThingVCS7800.Cli/ThingVCS7800.Cli/ThingVCS7800.Cli.csproj" />
+  </Folder>
+  <Folder Name="/ThingVCS7800/">
+    <Project Path="ThingVCS7800.A7800/ThingVCS7800.A7800/ThingVCS7800.A7800.csproj" />
+    <Project Path="ThingVCS7800.Computer/ThingVCS7800.Computer.csproj" />
+    <Project Path="ThingVCS7800.Tests/ThingVCS7800.Tests/ThingVCS7800.Tests.csproj" />
+    <Project Path="ThingVCS7800.Web/ThingVCS7800.Web/ThingVCS7800.Web.csproj" />
+    <Project Path="ThingVCS7800.WebComputer/ThingVCS7800.WebComputer/ThingVCS7800.WebComputer.csproj" />
+    <Project Path="ThingVCS7800.WebStudio/ThingVCS7800.WebStudio/ThingVCS7800.WebStudio.csproj" />
+    <Project Path="ThingVCS7800.Web.Tests/ThingVCS7800.Web.Tests/ThingVCS7800.Web.Tests.csproj" />
+  </Folder>
+  <Project Path="ThingVCS7800.Build/ThingVCS7800.Build.csproj" />
+</Solution>

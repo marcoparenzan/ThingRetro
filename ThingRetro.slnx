@@ -46,6 +46,8 @@
     <Project Path="ThingVCS/src/ThingVCS/ThingVCS/ThingVCS.csproj" />
   </Folder>
   <Folder Name="/ThingVCS7800/">
+    <Project Path="ThingVCS7800/src/ThingVCS7800.Build/ThingVCS7800.Build.csproj" />
+    <Project Path="ThingVCS7800/src/ThingVCS7800.Cli/ThingVCS7800.Cli/ThingVCS7800.Cli.csproj" />
     <Project Path="ThingVCS7800/src/ThingVCS7800.A7800/ThingVCS7800.A7800/ThingVCS7800.A7800.csproj" />
     <Project Path="ThingVCS7800/src/ThingVCS7800.Computer/ThingVCS7800.Computer.csproj" />
     <Project Path="ThingVCS7800/src/ThingVCS7800.Tests/ThingVCS7800.Tests/ThingVCS7800.Tests.csproj" />

@@ -1,0 +1,52 @@
+@inherits MemoryViewBase
+
+@* Detached mapped RAM bytes; unavailable addresses are not read through the CPU bus. *@
+<div class="@(Active ? "flex" : "hidden") min-h-0 flex-1">
+    <div @ref="Host" class="min-w-0 flex-1"></div>
+    <aside class="w-64 shrink-0 space-y-3 overflow-y-auto border-l border-night-800 bg-night-950 p-3">
+        <div class="space-y-1">
+            <div class="text-[11px] font-semibold tracking-wider text-night-300 uppercase">Memory</div>
+            <label class="flex items-center justify-between gap-2">from
+                <select class="field py-0.5" @bind="source" @bind:after="PushAsync">
+                    <option value="ram">Available memory, mapped aliases</option>
+                </select>
+            </label>
+            <p class="text-night-400">
+                Mapped RAM and ROM. I/O and unknown chips are unavailable (··); snapshots do not read their registers.
+            </p>
+        </div>
+        <MemoryDumpInspectionControls Options="inspectionOptions" OnChanged="InspectionChangedAsync" />
+        <div class="space-y-1">
+            <div class="text-[11px] font-semibold tracking-wider text-night-300 uppercase">Bytes</div>
+            <label class="flex items-center justify-between gap-2">bytes in a row
+                <input type="number" min="1" max="64" class="field w-16 py-0.5" @bind="bytesPerRow" @bind:after="PushAsync" />
+            </label>
+            <label class="flex items-center justify-between gap-2">characters
+                <select class="field py-0.5" @bind="characters" @bind:after="PushAsync">
+                    <option value="ascii">ASCII</option>
+                </select>
+            </label>
+            <button class="tool border border-night-700" disabled='@(inspection != "bytes")' @onclick='() => CopyAsync("bytes")'>⧉ Copy as .byte</button>
+            <p class="text-night-400">The wheel, the arrow keys and Page Up and Down move the dump; a click on a row starts there. @Message</p>
+        </div>
+    </aside>
+</div>
+
+@code {
+    protected override string Kind => "dump";
+
+    string source = "ram", characters = "ascii";
+    int bytesPerRow = 16;
+    readonly MemoryInspectionOptions inspectionOptions = new();
+    string inspection => inspectionOptions.Inspection;
+    async Task InspectionChangedAsync() { await PushAsync(); StateHasChanged(); }
+
+    protected override Dictionary<string, object?> Settings()
+    {
+        var settings = inspectionOptions.Settings();
+        settings["source"] = source;
+        settings["bytesPerRow"] = Math.Clamp(bytesPerRow, 1, 64);
+        settings["characters"] = characters;
+        return settings;
+    }
+}

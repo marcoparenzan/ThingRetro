@@ -23,6 +23,7 @@ public sealed partial class Maria
     byte holey;
     int nmiClocks;
     IEnumerator<int>? dma;
+    IEnumerator<int>? reusableDma;
     int delay;
     bool dmaHold, releasePending, dliOverheadActive;
     long dmaStart;
@@ -67,9 +68,16 @@ public sealed partial class Maria
             lineRam[position] = (byte)cell;
         position = (position + 1) & 255;
     }
-    void CancelDma()
+    void CancelDma(bool preserveCompleted = false)
     {
-        dma?.Dispose(); dma = null; delay = 0;
+        // A suspended end-of-line marker is reusable; an interrupted traversal is not.
+        if (!preserveCompleted || dma is not null)
+        {
+            reusableDma?.Dispose();
+            reusableDma = null;
+        }
+        dma = null;
+        delay = 0;
         dmaHold = releasePending = dliOverheadActive = false;
     }
     void ResetDisplayLists()
@@ -83,7 +91,7 @@ public sealed partial class Maria
     }
     void BeginLine()
     {
-        CancelDma();
+        CancelDma(preserveCompleted: true);
         Array.Clear(lineRam); LastDmaClocks = 0;
         if (Scanline == FirstVisibleLine) advanceZone = true;
     }
@@ -94,7 +102,7 @@ public sealed partial class Maria
             AtBusBoundary && (Control & 0x60) == 0x40)
         {
             dmaHold = true; dmaStart = MasterClocks;
-            dma = RunDma().GetEnumerator();
+            dma = reusableDma ??= RunDma().GetEnumerator();
             if (dma.MoveNext()) delay = dma.Current;
             return;
         }
@@ -102,10 +110,15 @@ public sealed partial class Maria
         if (dma is not null && dliOverheadActive) DliOverheadMasterClocks++;
         if (dma is not null && --delay <= 0)
         {
-            if (dma.MoveNext()) delay = dma.Current;
+            if (dma.MoveNext() && dma.Current > 0)
+            {
+                delay = dma.Current;
+            }
             else
             {
-                dma.Dispose(); dma = null; releasePending = true;
+                // Zero marks completion at exactly the old MoveNext(false) boundary.
+                dma = null;
+                releasePending = true;
             }
         }
         if (releasePending && AtBusBoundary)
@@ -118,133 +131,142 @@ public sealed partial class Maria
     // Header bytes cost two master clocks, graphics/map bytes three. Exact electrical phases remain pending.
     IEnumerable<int> RunDma()
     {
-        if (Scanline == FirstVisibleLine) dll = DisplayListPointer;
-        // Keep the final continuation within this line even after phase-aligned startup.
-        int limit = Math.Min(DmaClockLimit, DotsPerLine - Dot - 1);
-        bool initialLine = Scanline == FirstVisibleLine;
-        bool initialDli = false;
-        bool loadZone = advanceZone;
-        if (loadZone)
+        // Keep the compiler-generated state machine alive between completed lines.
+        while (true)
         {
-            yield return 2; byte zone = Fetch(dll);
-            yield return 2; byte high = Fetch(dll + 1);
-            yield return 2; byte low = Fetch(dll + 2);
-            zoneOffset = zone & 15; dl = (ushort)((high << 8) | low); holey = (byte)((zone >> 5) & 3);
-            initialDli = (zone & 0x80) != 0; // Deliver only after the initial line's rendering.
-            advanceZone = false;
-            yield return 10; // DLL acquisition is included in the 16-clock startup.
-        }
-        else yield return 16;
-        List<MariaDmaObject>? tracedObjects = DmaTrace is null ? null : [];
-        int pointer = dl, budget = 16;
-        bool terminated = false, exhausted = false;
-        for (int objects = 0; objects < 64; objects++)
-        {
-            if (budget + 2 > limit) { exhausted = true; break; }
-            yield return 2; byte descriptor = Fetch(pointer + 1);
-            if ((descriptor & 0x5f) == 0) { budget += 2; terminated = true; break; }
-            bool extended = (descriptor & 31) == 0;
-            int headerCost = extended ? 10 : 8;
-            if (budget + headerCost > limit) { budget += 2; exhausted = true; break; }
-            budget += headerCost;
-            if (extended) writeMode = (descriptor & 0x80) != 0;
-            yield return 2; byte graphicsLow = Fetch(pointer);
-            yield return 2; int graphics = graphicsLow | (Fetch(pointer + 2) << 8);
-            byte paletteWidth = descriptor;
-            if (extended) { yield return 2; paletteWidth = Fetch(pointer + 3); }
-            yield return 2; int position = Fetch(pointer + (extended ? 4 : 3));
-            int palette = (paletteWidth >> 5) << 2, width = 32 - (paletteWidth & 31);
-            bool indirect = extended && (descriptor & 0x20) != 0;
-            tracedObjects?.Add(new((ushort)pointer, (ushort)graphics, width, position, palette, indirect, writeMode));
-            pointer = (pointer + (extended ? 5 : 4)) & 65535;
-            for (int index = 0; index < width; index++)
+            if (Scanline == FirstVisibleLine) dll = DisplayListPointer;
+            // Keep the final continuation within this line even after phase-aligned startup.
+            int limit = Math.Min(DmaClockLimit, DotsPerLine - Dot - 1);
+            bool initialLine = Scanline == FirstVisibleLine;
+            bool initialDli = false;
+            bool loadZone = advanceZone;
+            if (loadZone)
             {
-                int address = graphics + index + (zoneOffset << 8);
-                if (indirect)
-                {
-                    if (budget + 3 > limit) { exhausted = true; break; }
-                    budget += 3;
-                    yield return 3; byte character = Fetch(graphics + index);
-                    address = (registers[20] << 8) + character + (zoneOffset << 8);
-                }
-                bool pair = indirect && (Control & 0x10) != 0;
-                if (IsHoley(address))
-                {
-                    SuppressedGraphicsFetches += pair ? 2 : 1;
-                    continue;
-                }
-                int cost = pair ? 6 : 3;
-                if (budget + cost > limit) { exhausted = true; break; }
-                budget += cost;
-                yield return 3; WriteGraphicsByte(Fetch(address), palette, ref position);
-                if (pair) { yield return 3; WriteGraphicsByte(Fetch(address + 1), palette, ref position); }
+                yield return 2; byte zone = Fetch(dll);
+                yield return 2; byte high = Fetch(dll + 1);
+                yield return 2; byte low = Fetch(dll + 2);
+                zoneOffset = zone & 15; dl = (ushort)((high << 8) | low); holey = (byte)((zone >> 5) & 3);
+                initialDli = (zone & 0x80) != 0; // Deliver only after the initial line's rendering.
+                advanceZone = false;
+                yield return 10; // DLL acquisition is included in the 16-clock startup.
             }
-            if (exhausted) break;
-        }
-        if (!terminated) TruncatedLines++;
-        if (exhausted || !terminated || budget >= limit) WaitSync = true;
-        if (initialDli)
-        {
-            PulseDli();
-            int overhead = Math.Min(DliOverheadClocks, limit - budget);
-            if (overhead < DliOverheadClocks) { DliOverheadClampedLines++; WaitSync = true; }
-            budget += overhead;
-            if (overhead > 0)
+            else yield return 16;
+            List<MariaDmaObject>? tracedObjects = DmaTrace is null ? null : [];
+            int pointer = dl, budget = 16;
+            bool terminated = false, exhausted = false;
+            for (int objects = 0; objects < 64; objects++)
             {
-                dliOverheadActive = true;
-                yield return overhead;
-                dliOverheadActive = false;
-            }
-        }
-        bool prefetched = false;
-        byte nextZone = 0;
-        ushort nextDl = 0;
-        if (!initialLine && zoneOffset == 0)
-        {
-            // Six post-render clocks load the next DLL entry, not a speculative peek.
-            bool nextVisible = Scanline < FirstVisibleLine + Timing.ActiveLines - 1;
-            if (nextVisible && budget + 6 <= limit)
-            {
-                ushort nextDll = unchecked((ushort)(dll + 3));
-                budget += 6;
-                yield return 2; nextZone = Fetch(nextDll);
-                yield return 2; byte high = Fetch(nextDll + 1);
-                yield return 2; byte low = Fetch(nextDll + 2);
-                nextDl = (ushort)((high << 8) | low); prefetched = true;
-                if ((nextZone & 0x80) != 0)
+                if (budget + 2 > limit) { exhausted = true; break; }
+                yield return 2; byte descriptor = Fetch(pointer + 1);
+                if ((descriptor & 0x5f) == 0) { budget += 2; terminated = true; break; }
+                bool extended = (descriptor & 31) == 0;
+                int headerCost = extended ? 10 : 8;
+                if (budget + headerCost > limit) { budget += 2; exhausted = true; break; }
+                budget += headerCost;
+                if (extended) writeMode = (descriptor & 0x80) != 0;
+                yield return 2; byte graphicsLow = Fetch(pointer);
+                yield return 2; int graphics = graphicsLow | (Fetch(pointer + 2) << 8);
+                byte paletteWidth = descriptor;
+                if (extended) { yield return 2; paletteWidth = Fetch(pointer + 3); }
+                yield return 2; int position = Fetch(pointer + (extended ? 4 : 3));
+                int palette = (paletteWidth >> 5) << 2, width = 32 - (paletteWidth & 31);
+                bool indirect = extended && (descriptor & 0x20) != 0;
+                tracedObjects?.Add(new((ushort)pointer, (ushort)graphics, width, position, palette, indirect, writeMode));
+                pointer = (pointer + (extended ? 5 : 4)) & 65535;
+                for (int index = 0; index < width; index++)
                 {
-                    PulseDli();
-                    int overhead = Math.Min(DliOverheadClocks, limit - budget);
-                    if (overhead < DliOverheadClocks) { DliOverheadClampedLines++; WaitSync = true; }
-                    budget += overhead;
-                    if (overhead > 0)
+                    int address = graphics + index + (zoneOffset << 8);
+                    if (indirect)
                     {
-                        dliOverheadActive = true;
-                        yield return overhead;
-                        dliOverheadActive = false;
+                        if (budget + 3 > limit) { exhausted = true; break; }
+                        budget += 3;
+                        yield return 3; byte character = Fetch(graphics + index);
+                        address = (registers[20] << 8) + character + (zoneOffset << 8);
+                    }
+                    bool pair = indirect && (Control & 0x10) != 0;
+                    if (IsHoley(address))
+                    {
+                        SuppressedGraphicsFetches += pair ? 2 : 1;
+                        continue;
+                    }
+                    int cost = pair ? 6 : 3;
+                    if (budget + cost > limit) { exhausted = true; break; }
+                    budget += cost;
+                    yield return 3; WriteGraphicsByte(Fetch(address), palette, ref position);
+                    if (pair) { yield return 3; WriteGraphicsByte(Fetch(address + 1), palette, ref position); }
+                }
+                if (exhausted) break;
+            }
+            if (!terminated) TruncatedLines++;
+            if (exhausted || !terminated || budget >= limit) WaitSync = true;
+            if (initialDli)
+            {
+                PulseDli();
+                int overhead = Math.Min(DliOverheadClocks, limit - budget);
+                if (overhead < DliOverheadClocks) { DliOverheadClampedLines++; WaitSync = true; }
+                budget += overhead;
+                if (overhead > 0)
+                {
+                    dliOverheadActive = true;
+                    yield return overhead;
+                    dliOverheadActive = false;
+                }
+            }
+            bool prefetched = false;
+            byte nextZone = 0;
+            ushort nextDl = 0;
+            if (!initialLine && zoneOffset == 0)
+            {
+                // Six post-render clocks load the next DLL entry, not a speculative peek.
+                bool nextVisible = Scanline < FirstVisibleLine + Timing.ActiveLines - 1;
+                if (nextVisible && budget + 6 <= limit)
+                {
+                    ushort nextDll = unchecked((ushort)(dll + 3));
+                    budget += 6;
+                    yield return 2; nextZone = Fetch(nextDll);
+                    yield return 2; byte high = Fetch(nextDll + 1);
+                    yield return 2; byte low = Fetch(nextDll + 2);
+                    nextDl = (ushort)((high << 8) | low); prefetched = true;
+                    if ((nextZone & 0x80) != 0)
+                    {
+                        PulseDli();
+                        int overhead = Math.Min(DliOverheadClocks, limit - budget);
+                        if (overhead < DliOverheadClocks) { DliOverheadClampedLines++; WaitSync = true; }
+                        budget += overhead;
+                        if (overhead > 0)
+                        {
+                            dliOverheadActive = true;
+                            yield return overhead;
+                            dliOverheadActive = false;
+                        }
                     }
                 }
+                else
+                {
+                    int shutdown = Math.Min(6, limit - budget);
+                    if (shutdown > 0) { budget += shutdown; yield return shutdown; }
+                }
             }
-            else
+            if (exhausted || !terminated || budget >= limit) WaitSync = true;
+            if (tracedObjects is not null)
+                DmaTrace?.Invoke(new(Frames, Scanline, dll, dl, zoneOffset, holey, budget, terminated, exhausted, tracedObjects.AsReadOnly()));
+            // Bootstrap line initializes the zone; regular countdown starts next line.
+            // Matches the frame_scanline > 16 guard in the archived MAME startdma.
+            if (initialLine)
             {
-                int shutdown = Math.Min(6, limit - budget);
-                if (shutdown > 0) { budget += shutdown; yield return shutdown; }
+                yield return 0;
+                continue;
             }
-        }
-        if (exhausted || !terminated || budget >= limit) WaitSync = true;
-        if (tracedObjects is not null)
-            DmaTrace?.Invoke(new(Frames, Scanline, dll, dl, zoneOffset, holey, budget, terminated, exhausted, tracedObjects.AsReadOnly()));
-        // Bootstrap line initializes the zone; regular countdown starts next line.
-        // Matches the frame_scanline > 16 guard in the archived MAME startdma.
-        if (initialLine) yield break;
-        if (zoneOffset == 0)
-        {
-            dll = unchecked((ushort)(dll + 3)); advanceZone = !prefetched;
-            if (prefetched)
+            if (zoneOffset == 0)
             {
-                zoneOffset = nextZone & 15; dl = nextDl; holey = (byte)((nextZone >> 5) & 3);
+                dll = unchecked((ushort)(dll + 3)); advanceZone = !prefetched;
+                if (prefetched)
+                {
+                    zoneOffset = nextZone & 15; dl = nextDl; holey = (byte)((nextZone >> 5) & 3);
+                }
             }
+            else zoneOffset--;
+            yield return 0;
         }
-        else zoneOffset--;
     }
 }

@@ -1,12 +1,14 @@
 namespace ThingVCS;
 
 /// <summary>Functional 64/128 KiB SuperGame board. No POKEY, 9-bank or bus-conflict model.</summary>
-public sealed class SuperGameCartridge : ICartridgePinout
+public sealed class SuperGameCartridge : ICartridgePinout, ICartridgeInspection
 {
     readonly byte[] rom;
     readonly byte[]? ram;
     readonly int mask;
     public int SelectedBank { get; private set; }
+    int? ICartridgeInspection.SelectedBank => SelectedBank;
+    public byte? Inspect(ushort address) => address >= 0x4000 ? Read(address) : null;
     public SuperGameCartridge(ReadOnlySpan<byte> bytes, bool withRam = false)
     {
         if (bytes.Length is not (65536 or 131072))

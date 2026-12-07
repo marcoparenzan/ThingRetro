@@ -1,0 +1,10 @@
+{
+  "samples": [
+    "src/mode160a/thingvcs7800.json",
+    "src/mode160b/thingvcs7800.json",
+    "src/mode320a/thingvcs7800.json",
+    "src/mode320b/thingvcs7800.json",
+    "src/mode320c/thingvcs7800.json",
+    "src/mode320d/thingvcs7800.json"
+  ]
+}

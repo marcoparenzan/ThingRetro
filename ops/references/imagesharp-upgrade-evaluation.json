@@ -1,0 +1,15 @@
+{
+  "scope": "ThingVCS7800.WebStudio",
+  "ralfAiCore": "1.0.6",
+  "currentTransitiveImageSharp": "3.1.11",
+  "candidateImageSharp": "3.2.0",
+  "candidateAudit": "No vulnerabilities reported by dotnet package list --vulnerable --include-transitive during this evaluation",
+  "candidateBuild": "Blocked: Six Labors license missing",
+  "resolution": "Removed the direct 3.2.0 override; restored the compilable transitive dependency. Vulnerabilities remain unresolved.",
+  "sources": [
+    "https://api.nuget.org/v3-flatcontainer/sixlabors.imagesharp/index.json",
+    "https://api.github.com/advisories/GHSA-v76p-62qx-wwq2",
+    "https://sixlabors.com/pricing/"
+  ],
+  "hardwareOrProviderValidation": false
+}

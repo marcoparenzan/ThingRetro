@@ -37,10 +37,11 @@ public sealed class DevelopmentComputer
     {
         Board.BiosSocket.Remove(); Board.SelectDevelopmentMode(false); Reset();
     }
-    public void Insert2600(ReadOnlySpan<byte> rom)
+    public void Insert2600(ReadOnlySpan<byte> rom,Vcs2600Mapper mapper=Vcs2600Mapper.Linear)
     {
-        var cartridge = new Vcs2600LinearCartridge(rom);
+        var cartridge = Vcs2600Cartridges.Create(rom,mapper);
         Board.CartridgeSocket.Remove(); Board.CartridgeSocket.Insert(cartridge);
+        Board.Video.DetectedSystem=ThingRetroEmu.Video.VideoSystem.Ntsc;
         Board.SelectDevelopmentMode(true); credit = 0; Paused = false;
     }
     public string InsertImage(ReadOnlySpan<byte> bytes, bool a78, bool allowLegacy0502 = false, bool allowUnknownControllers = false, bool allowAbsolute0300 = false, bool allowUnknownSavePeripheral = false, bool allowMirroredRam0006 = false, bool allowKnownRamCorrection = false)

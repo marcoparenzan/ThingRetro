@@ -1,0 +1,39 @@
+<Project>
+  <!-- One-shot migration. Backup moves Server files out of the repository; do not rerun it. -->
+  <PropertyGroup>
+    <Root>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../..'))</Root>
+    <Computer>$(Root)/ThingVCS7800/src/ThingVCS7800.WebComputer/ThingVCS7800.WebComputer</Computer>
+    <Backup>D:/Dev/BuildArtifacts/trash/ThingVCS7800.WebComputer-server/$([System.DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss'))</Backup>
+  </PropertyGroup>
+  <Target Name="Backup">
+    <ItemGroup>
+      <ServerFiles Include="$(Computer)/Components/**/*;$(Computer)/appsettings*.json;$(Computer)/Properties/launchSettings.json" />
+      <BootFiles Include="$(Computer)/Program.cs;$(Computer)/ThingVCS7800.WebComputer.csproj" />
+    </ItemGroup>
+    <Copy SourceFiles="@(BootFiles)" DestinationFolder="$(Backup)" />
+    <Move SourceFiles="@(ServerFiles)" DestinationFiles="@(ServerFiles->'$(Backup)/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Message Text="Server files archived under $(Backup)" Importance="high" />
+  </Target>
+  <Target Name="VerifyPublish">
+    <PropertyGroup><Site>D:/Dev/BuildArtifacts/ThingVCS7800/web/wwwroot</Site></PropertyGroup>
+    <ItemGroup>
+      <NativeWasm Include="$(Site)/_framework/dotnet.native*.wasm" />
+      <RomFiles Include="$(Site)/**/*.a78;$(Site)/**/*.rom" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(Site)/index.html')" Text="Published index is missing." />
+    <Error Condition="!Exists('$(Site)/img/thingvcs7800-logo.svg')" Text="Published logo is missing." />
+    <Error Condition="!Exists('$(Site)/js/computer.js') Or !Exists('$(Site)/js/audio-worklet.js')" Text="Published browser modules are missing." />
+    <Error Condition="'@(NativeWasm)' == ''" Text="Published native WASM is missing." />
+    <Error Condition="'@(RomFiles)' != ''" Text="Unexpected ROM file in published site." />
+    <Message Text="Verified published index, logo, browser modules and native WASM; no ROM files." Importance="high" />
+  </Target>
+  <Target Name="CheckJavaScript">
+    <Exec Command="node --input-type=module --check &lt; &quot;$(Computer)/wwwroot/js/computer.js&quot;" />
+    <Exec Command="node --check &quot;$(Computer)/wwwroot/js/audio-worklet.js&quot;" />
+  </Target>
+  <Target Name="CopyReferenceAssets">
+    <Copy SourceFiles="$(Root)/Thing64/src/Thing64.WebComputer/wwwroot/css/app.css" DestinationFiles="$(Computer)/wwwroot/css/app.css" />
+    <Copy SourceFiles="$(Root)/Thing64/src/Thing64.WebComputer/wwwroot/js/audio-worklet.js" DestinationFiles="$(Computer)/wwwroot/js/audio-worklet.js" />
+    <Copy SourceFiles="$(Root)/Thing64/src/Thing64.WebComputer/wwwroot/index.html" DestinationFiles="$(Computer)/wwwroot/index.html" />
+  </Target>
+</Project>

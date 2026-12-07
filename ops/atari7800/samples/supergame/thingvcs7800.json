@@ -1,0 +1,13 @@
+{
+  "target": "Atari7800",
+  "source": "supergame.asm",
+  "output": "game.a78",
+  "mapper": "SuperGame",
+  "romSize": 65536,
+  "banks": [
+    "supergame-bank0.asm",
+    "supergame-bank1.asm",
+    "supergame-bank2.asm",
+    "supergame.asm"
+  ]
+}

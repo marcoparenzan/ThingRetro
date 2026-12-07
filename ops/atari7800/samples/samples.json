@@ -1,0 +1,15 @@
+{
+  "samples": [
+    "backdrop/thingvcs7800.json",
+    "dll/thingvcs7800.json",
+    "sprites160a/thingvcs7800.json",
+    "charmap/thingvcs7800.json",
+    "mode160b/thingvcs7800.json",
+    "mode320/thingvcs7800.json",
+    "dli/thingvcs7800.json",
+    "joystick/thingvcs7800.json",
+    "tia-sound/thingvcs7800.json",
+    "pokey/thingvcs7800.json",
+    "supergame/thingvcs7800.json"
+  ]
+}

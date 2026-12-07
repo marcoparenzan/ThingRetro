@@ -17,10 +17,18 @@ public interface ITiaButtonInputPinout
     Func<int, bool> ButtonInputHigh { get; set; } // INPT0-3 voltage comparator inputs.
 }
 
-public sealed class TiaInputs : ITiaInputPinout, ITiaAudioPinout, ITiaButtonInputPinout
+public sealed class TiaInputs : ITiaInputPinout, ITiaAudioPinout, ITiaButtonInputPinout, ITiaVideoPinout
 {
     public Func<int, bool> ButtonInputHigh { get; set; } = _ => false;
     public TiaAudio Audio { get; } = new();
+    public TiaVideo Video {get;}=new();
+    public bool WaitSync=>Video.WaitSync;
+    public long Frames=>Video.Frames;
+    public ThingRetroEmu.Video.VideoMode Mode=>Video.Mode;
+    public byte ReadVideoRegister(int register,byte openBus)=>register<8?Video.ReadCollision(register,openBus):ReadRegister(register,openBus);
+    public void TickVideo()=>Video.Tick();
+    public void ConfigureVideo(ThingRetroEmu.Video.VideoSystem system)=>Video.Configure(system);
+    public unsafe void Render(byte* destination)=>Video.Render(destination);
     public double AudioLevel => Audio.AudioLevel;
     public void TickAudio() => Audio.Tick();
     bool latchEnabled, firstLow, secondLow;
@@ -44,9 +52,10 @@ public sealed class TiaInputs : ITiaInputPinout, ITiaAudioPinout, ITiaButtonInpu
     public void WriteRegister(int register, byte value)
     {
         Audio.WriteRegister(register, value);
+        Video.Write(register,value);
         if (register != 1) return; // VBLANK and audio; video writes remain unimplemented.
         latchEnabled = (value & 0x40) != 0;
         Tick();
     }
-    public void Reset() { latchEnabled = firstLow = secondLow = false; Audio.Reset(); }
+    public void Reset() { latchEnabled = firstLow = secondLow = false; Audio.Reset(); Video.Reset(); }
 }

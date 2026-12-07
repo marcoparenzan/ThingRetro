@@ -20,8 +20,12 @@ Directory.CreateDirectory(output);
     ("mame-pokey.h", "https://raw.githubusercontent.com/mamedev/mame/master/src/devices/sound/pokey.h"),
     ("prosystem-pokey.c", "https://raw.githubusercontent.com/libretro/prosystem-libretro/master/core/Pokey.c"),
     ("stella-audio-channel.cxx", "https://raw.githubusercontent.com/stella-emu/stella/master/src/emucore/tia/AudioChannel.cxx"),
+    ("stella-audio-channel.hxx", "https://raw.githubusercontent.com/stella-emu/stella/master/src/emucore/tia/AudioChannel.hxx"),
+    ("stella-audio.hxx", "https://raw.githubusercontent.com/stella-emu/stella/master/src/emucore/tia/Audio.hxx"),
+    ("stella-audio.cxx", "https://raw.githubusercontent.com/stella-emu/stella/master/src/emucore/tia/Audio.cxx"),
     ("stella-license.txt", "https://raw.githubusercontent.com/stella-emu/stella/master/License.txt")
 ];
+if(args.Contains("--tia-clock")) sources=sources.Where(s=>s.Name.StartsWith("stella-",StringComparison.Ordinal)).ToArray();
 using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
 var entries = new List<object>();
 foreach (var (name, url) in sources)

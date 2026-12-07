@@ -110,6 +110,12 @@ public sealed class ComputerForm : Form
         items.Add(bios);
         var cartridge = new ToolStripMenuItem("Cartridge");
         cartridge.DropDownItems.Add(new ToolStripMenuItem("Insert cartridge…", null, (_, _) => ChooseRom()) { ShortcutKeys = Keys.Control | Keys.O });
+        cartridge.DropDownItems.Add(new ToolStripMenuItem("Insert Atari 2600 ROM…", null, (_, _) => Choose2600Rom()));
+        cartridge.DropDownItems.Add(new ToolStripMenuItem("Insert 2600 raster/joystick test ROM",null,(_,_)=>
+        {
+            StopRecording();computer.Insert2600(ThingVCS.DevelopmentRoms.Vcs2600Test());cartridgeName="2600 raster/joystick test ROM";
+            last=clock.Elapsed;UpdateTitle();SyncPause();monitor.Focus();
+        }));
         cartridge.DropDownItems.Add(new ToolStripMenuItem("Insert TIA tone/noise test ROM", null, (_, _) =>
         {
             StopRecording();
@@ -196,6 +202,7 @@ public sealed class ComputerForm : Form
         AddContact("Hold Pause (F8 while held)", () => contacts.PausePressed, value => contacts.PausePressed = value);
         menu.DropDownItems.Add(new ToolStripMenuItem("Release buttons", null, (_, _) => contacts.ReleaseButtons()));
         menu.DropDownItems.Add(new ToolStripSeparator());
+        AddContact("2600 Color (unchecked: B/W contact)", () => contacts.Color2600, value => contacts.Color2600 = value);
         AddContact("Left difficulty A (unchecked: B)", () => contacts.LeftDifficultyA, value => contacts.LeftDifficultyA = value);
         AddContact("Right difficulty A (unchecked: B)", () => contacts.RightDifficultyA, value => contacts.RightDifficultyA = value);
         items.Add(menu);
@@ -278,6 +285,26 @@ public sealed class ComputerForm : Form
             bool copied = ExceptionClipboard.TryCopy(ex);
             MessageBox.Show(this, $"BIOS: {path}\n\n{ex.Message}" + (copied ? "\n\nDettagli copiati negli appunti." : ""),
                 "ThingVCS7800 — BIOS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+    void Choose2600Rom()
+    {
+        using var dialog=new OpenFileDialog{Filter="2600 Linear 2/4 KiB|*.bin;*.rom|2600 F8 8 KiB|*.bin;*.rom|2600 F6 16 KiB|*.bin;*.rom|2600 F4 32 KiB|*.bin;*.rom",CheckFileExists=true};
+        if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+        string path=Path.GetFullPath(dialog.FileName);
+        try
+        {
+            if(new FileInfo(path).Length>32768)throw new InvalidDataException("2600 ROM exceeds 32 KiB; select a supported mapper explicitly");
+            byte[] bytes=File.ReadAllBytes(path);var mapper=(ThingVCS.Vcs2600Mapper)(dialog.FilterIndex-1);
+            _=ThingVCS.Vcs2600Cartridges.Create(bytes,mapper);
+            StopRecording();computer.Insert2600(bytes,mapper);cartridgeName=$"2600 — {Path.GetFileName(path)} — {bytes.Length/1024} KiB / {mapper}";
+            last=clock.Elapsed;UpdateTitle();SyncPause();monitor.Focus();logger.LogInformation("Inserted 2600 ROM {Path} using {Mapper}",path,mapper);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            ex.Data["ROM absolute path"]=path;bool copied=ExceptionClipboard.TryCopy(ex);
+            logger.LogWarning(ex,"Cannot insert 2600 cartridge {Path}",path);
+            MessageBox.Show(this,$"ROM file: {Path.GetFileName(path)}\nROM: {path}\n\n{ex.Message}"+(copied?"\n\nDettagli copiati negli appunti.":""),"ThingVCS7800 — 2600",MessageBoxButtons.OK,MessageBoxIcon.Error);
         }
     }
     void ChooseRom()

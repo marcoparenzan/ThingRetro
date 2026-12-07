@@ -1,6 +1,69 @@
 namespace ThingVCS;
 public static class DevelopmentRoms
 {
+    public static byte[] Vcs2600Test()
+    {
+        const string source="""
+            *=$f000
+            reset:
+                sei
+                cld
+                ldx #$ff
+                txs
+                lda #$86
+                sta $08
+                lda #$f0
+                sta $0d
+                lda #$81
+                sta $0e
+                lda #4
+                sta $15
+                lda #7
+                sta $17
+                lda #8
+                sta $19
+            frame:
+                lda #2
+                sta $00
+                ldx #3
+            sync:
+                sta $02
+                dex
+                bne sync
+                lda #0
+                sta $00
+                lda #2
+                sta $01
+                ldx #37
+            blank:
+                sta $02
+                dex
+                bne blank
+                lda #0
+                sta $01
+                ldx #192
+            visible:
+                lda $0280
+                and #$f0
+                ora #6
+                sta $09
+                sta $02
+                dex
+                bne visible
+                lda #2
+                sta $01
+                ldx #30
+            overscan:
+                sta $02
+                dex
+                bne overscan
+                jmp frame
+            *=$fffa
+            .word reset,reset,reset
+            """;
+        return ThingMOS.Asm.Assembler.Assemble(source).Bytes;
+    }
+
     /// <summary>Small 6502 test: set MARIA BACKGRND, then loop. Not a game.</summary>
     public static byte[] DirectObjects()
     {

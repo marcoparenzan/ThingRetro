@@ -1,0 +1,38 @@
+@* Separate Atari-only controls preserve the original MemoryDump host and byte-panel markup. *@
+<div class="space-y-1">
+    <label class="flex items-center justify-between gap-2">inspection
+        <select aria-label="MARIA inspection" class="field py-0.5" @bind="Options.Inspection" @bind:after="ChangedAsync">
+            <option value="bytes">Bytes</option>
+            <option value="palettes">Palettes / registers</option>
+            <option value="dll">DLL / display lists</option>
+            <option value="graphics">Graphics bytes / pixels</option>
+        </select>
+    </label>
+    @if (Options.Inspection == "dll")
+    {
+        <label class="flex items-center gap-2"><input type="checkbox" @bind="Options.DllFromRegisters" @bind:after="ChangedAsync" />Use captured DPPH / DPPL</label>
+        <label>scanline budget <input aria-label="DLL scanline budget" type="number" min="1" max="312" class="field w-16" @bind="Options.Lines" @bind:after="ChangedAsync" /></label>
+        <p class="text-night-400">DLL has no sentinel. At most 312 zones and 64 objects per display list; unavailable bytes and address-space boundaries stop decoding.</p>
+    }
+    @if (Options.Inspection == "graphics")
+    {
+        <label>mode <select aria-label="Graphics mode" class="field" @bind="Options.Mode" @bind:after="ChangedAsync">
+            @foreach (var value in new[] { "160A", "160B", "320A", "320B", "320C", "320D" }) { <option value="@value">@value</option> }
+        </select></label>
+        <label>palette <input aria-label="Graphics palette" type="number" min="0" max="7" class="field w-16" @bind="Options.Palette" @bind:after="ChangedAsync" /></label>
+        <label>byte width <input aria-label="Graphics byte width" type="number" min="1" max="64" class="field w-16" @bind="Options.Width" @bind:after="ChangedAsync" /></label>
+        <label>rows <input aria-label="Graphics rows" type="number" min="1" max="256" class="field w-16" @bind="Options.Height" @bind:after="ChangedAsync" /></label>
+        <label>stride <input aria-label="Graphics stride" type="number" min="-65535" max="65535" class="field w-20" @bind="Options.Stride" @bind:after="ChangedAsync" /></label>
+        <p class="text-night-400">Starting at the navigation address. Hover a pixel for register index and color. ? means unavailable, not zero. Indirect codes are not resolved into a frame.</p>
+    }
+    @if (Options.Inspection == "palettes")
+    {
+        <p class="text-night-400">Detached MARIA register latches only. Approximate colors; pen 0 uses BACKGRND. Live status and raster changes are not captured.</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MemoryInspectionOptions Options { get; set; } = null!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+    Task ChangedAsync() => OnChanged.InvokeAsync();
+}

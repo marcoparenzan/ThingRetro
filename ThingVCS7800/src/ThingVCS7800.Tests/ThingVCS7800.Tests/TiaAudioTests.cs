@@ -76,7 +76,7 @@ public class TiaAudioTests
         host.Board.Write(0x315, 4); host.Board.Write(0x119, 15);
         host.Board.Write(0x24, 0); // WSYNC stalls CPU, not the sound generator.
         for (int i = 0; i < 200; i++) host.Board.Tick();
-        Assert.Equal(host.Board.MasterClocks / TiaAudio.MasterClocksPerAudioClock, tia.Audio.AudioClocks);
+        Assert.Equal(TiaAudio.ExpectedAudioClocks(host.Board.MasterClocks), tia.Audio.AudioClocks);
         Assert.True(tia.Audio.AudioClocks > 0); Assert.Equal(15, tia.Audio.RegisterValue(0x19));
         host.Board.TiaInputSocket.Remove();
         for (int i = 0; i < 200; i++) host.Board.Tick();

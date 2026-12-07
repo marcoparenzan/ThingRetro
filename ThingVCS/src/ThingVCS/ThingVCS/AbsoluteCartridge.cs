@@ -1,10 +1,12 @@
 namespace ThingVCS;
 
 /// <summary>Absolute 64 KiB cartridge, logical bus connector; no name-based mapper inference.</summary>
-public sealed class AbsoluteCartridge : ICartridgePinout
+public sealed class AbsoluteCartridge : ICartridgePinout, ICartridgeInspection
 {
     readonly byte[] rom;
     public int SelectedBank { get; private set; }
+    int? ICartridgeInspection.SelectedBank => SelectedBank;
+    public byte? Inspect(ushort address) => address >= 0x4000 ? Read(address) : null;
     public AbsoluteCartridge(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length != 65536) throw new ArgumentException("Absolute requires 64 KiB ROM.", nameof(bytes));

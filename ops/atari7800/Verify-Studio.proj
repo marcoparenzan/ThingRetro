@@ -1,0 +1,23 @@
+<Project>
+  <Target Name="Verify">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)Start-Studio.ps1&quot; -NoStart" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)Smoke-Studio.ps1&quot;" />
+  </Target>
+  <Target Name="CaptureBrowser" DependsOnTargets="Verify;Screenshots" />
+  <Target Name="Screenshots">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)Smoke-Studio.ps1&quot; -CaptureBrowser" />
+  </Target>
+  <Target Name="BrowserDiagnostics">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)Smoke-Studio.ps1&quot; -CaptureBrowser &gt; D:/Dev/BuildArtifacts/ThingVCS7800/logs/browser-acceptance.log 2&gt;&amp;1" IgnoreExitCode="true"><Output TaskParameter="ExitCode" PropertyName="BrowserExit" /></Exec>
+    <Exec Command="powershell -NoProfile -Command &quot;Get-Content 'D:/Dev/BuildArtifacts/ThingVCS7800/logs/browser-acceptance.log' -Tail 45&quot;" />
+    <Error Condition="'$(BrowserExit)' != '0'" Text="Browser acceptance failed (exit $(BrowserExit)); see external log." />
+  </Target>
+  <Target Name="ServerLog">
+    <ReadLinesFromFile File="D:/Dev/BuildArtifacts/ThingVCS7800/logs/http-stdout.log"><Output TaskParameter="Lines" ItemName="ServerMessages" /></ReadLinesFromFile>
+    <Message Text="@(ServerMessages)" Importance="high" />
+  </Target>
+  <Target Name="BrowserLog">
+    <ReadLinesFromFile File="D:/Dev/BuildArtifacts/ThingVCS7800/logs/studio-browser-error.log"><Output TaskParameter="Lines" ItemName="BrowserErrors" /></ReadLinesFromFile>
+    <Message Text="@(BrowserErrors)" Importance="high" />
+  </Target>
+</Project>

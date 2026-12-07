@@ -9,10 +9,16 @@
 
   <ItemGroup>
     <PackageReference Include="bunit" Version="2.13.3" />
-    <PackageReference Include="coverlet.collector" Version="6.0.4" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="coverlet.collector" Version="10.1.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
@@ -20,7 +26,21 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\ThingVCS7800.WebStudio\ThingVCS7800.WebStudio\ThingVCS7800.WebStudio.csproj" />
     <ProjectReference Include="..\..\ThingVCS7800.Web\ThingVCS7800.Web\ThingVCS7800.Web.csproj" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <EnableRalfAiAssistant Condition="'$(EnableRalfAiAssistant)' == ''">true</EnableRalfAiAssistant>
+    <DefineConstants Condition="'$(EnableRalfAiAssistant)' == 'true'">$(DefineConstants);RALFAI_ASSISTANT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EnableRalfAiAssistant)' != 'true'">
+    <Compile Remove="AssistantTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../ThingVCS7800.WebComputer/ThingVCS7800.WebComputer/ThingVCS7800.WebComputer.csproj" />
+    <ProjectReference Include="..\..\..\..\ThingCommodore\src\ThingCommodore.Tools\ThingCommodore.Tools.csproj" />
+    <ProjectReference Include="..\..\..\..\Thing64\src\Thing64.WebStudio\Thing64.WebStudio.csproj" />
+    <ProjectReference Include="..\..\..\..\Thing65\src\Thing65.WebStudio\Thing65.WebStudio.csproj" />
+  </ItemGroup>
 </Project>

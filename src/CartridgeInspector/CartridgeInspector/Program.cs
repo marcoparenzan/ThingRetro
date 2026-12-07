@@ -14,7 +14,12 @@ try
         foreach (var system in new[] { ThingRetroEmu.Video.VideoSystem.Ntsc, ThingRetroEmu.Video.VideoSystem.Pal })
         {
             using var output = File.Create(Path.Combine(directory, $"tia-{system}.wav"));
-            var result = new ThingVCS7800.A7800.TiaAudioDiagnostic().Run(output, system);
+            using var trace = new StreamWriter(Path.Combine(directory,$"tia-{system}-phases.csv"));
+            trace.WriteLine("master_clock,phase,level");int traced=0;
+            var result = new ThingVCS7800.A7800.TiaAudioDiagnostic().Run(output, system,trace: phase=>
+            {
+                if(traced++<2048)trace.WriteLine($"{phase.MasterClock},{phase.Phase},{phase.Level.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            });
             results.Add(result);
             Console.WriteLine($"{system}: samples={result.Samples}, audio-clocks={result.AudioClocks}, CPU-registers={result.RegistersProgrammed}, passed={result.Passed}");
         }

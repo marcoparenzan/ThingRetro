@@ -1,0 +1,18 @@
+@* Swatch geometry/classes copied from Thing64 CharsetEditor; 16x16 is the Atari color-byte space. *@
+<div class="absolute left-4 top-24 z-50 rounded border border-night-700 bg-night-950 p-3 shadow-xl" role="dialog" aria-label="Approximate Atari palette">
+    <div class="mb-2 flex items-center justify-between gap-3 text-xs text-night-300"><span>Atari hue / luminance · approximate</span><button class="rounded border border-night-600 px-2 py-1" @onclick="OnClose">Close</button></div>
+    <div class="grid grid-cols-16 gap-1">
+        @for (int c = 0; c < 256; c++)
+        {
+            byte color = (byte)c;
+            <button class="@(Selected == color ? "ring-2 ring-chip-400" : "") h-5 w-5 rounded-sm border border-night-700 disabled:opacity-20"
+                    title="Atari $@color.ToString("X2") (approximate)" aria-label="Atari color @color.ToString("X2")" style="background: #@((ThingVCS.Maria.ApproximateArgb(color) & 0xffffff).ToString("X6"))"
+                    @onclick="() => OnSelect.InvokeAsync(color)"></button>
+        }
+    </div>
+</div>
+@code {
+    [Parameter] public byte Selected { get; set; }
+    [Parameter] public EventCallback<byte> OnSelect { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

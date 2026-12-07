@@ -1,0 +1,209 @@
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@implements IAsyncDisposable
+
+@* Copied from Thing64 HexViewer. Shows binary offsets and A78 metadata, not a guessed CPU mapping.
+   ASCII is the only character encoding.
+   A selected byte is shown in both views, with its numeric values and following word. *@
+<div class="absolute inset-0 flex flex-col overflow-hidden @(Visible ? null : "invisible")">
+    <div class="flex flex-wrap items-center gap-3 border-b border-night-800 bg-night-950 px-3 py-2 text-xs text-night-200">
+        <span class="font-mono text-chip-300">@Path</span>
+        <span class="text-night-400">@bytes.Length bytes@(cartridge is not null ? " · " + cartridge : "")</span>
+        <label class="ml-4 flex items-center gap-1">characters
+            <select class="field py-0.5" @bind="charset">
+                <option value="ascii">ASCII</option>
+            </select>
+        </label>
+        <form class="flex items-center gap-1" @onsubmit="GoTo">
+            <input class="field w-28 py-0.5 font-mono" placeholder="offset" @bind="goTo" />
+            <button class="rounded border border-night-600 px-2 py-0.5">Go</button>
+        </form>
+        <button class="rounded border border-night-600 px-2 py-0.5" @onclick="Load" title="Read the file again">⟳ Reload</button>
+        <span class="ml-auto text-red-300">@error</span>
+    </div>
+
+    <div class="flex min-h-0 flex-1">
+        <div id="@scrollId" class="min-w-0 flex-1 overflow-auto px-3 py-2 font-mono text-[13px] leading-6">
+            <Virtualize Items="rows" ItemSize="24" OverscanCount="20" Context="row">
+                <div class="flex whitespace-pre">
+                    <span class="w-20 shrink-0 text-night-400">@AddressText(row)</span>
+                    <span class="shrink-0">
+                        @for (int i = 0; i < 16; i++)
+                        {
+                            int at = row * 16 + i;
+                            @if (i == 8) { <span> </span> }
+                            @if (at < bytes.Length)
+                            {
+                                <span class="@ByteClass(at) cursor-pointer rounded-sm px-[3px]" @onclick="() => selected = at">@bytes[at].ToString("X2")</span>
+                            }
+                            else
+                            {
+                                <span class="px-[3px]">  </span>
+                            }
+                        }
+                    </span>
+                    <span class="ml-4 shrink-0 border-l border-night-800 pl-3">
+                        @for (int i = 0; i < 16 && row * 16 + i < bytes.Length; i++)
+                        {
+                            int at = row * 16 + i;
+                            var (text, reverse) = CharOf(bytes[at]);
+                            <span class="@ByteClass(at) @(reverse ? "bg-night-200 text-night-900" : null) cursor-pointer" @onclick="() => selected = at">@text</span>
+                        }
+                    </span>
+                </div>
+            </Virtualize>
+        </div>
+
+        @if (selected is int s && s < bytes.Length)
+        {
+            <aside class="w-56 shrink-0 border-l border-night-800 bg-night-950 p-3 font-mono text-xs leading-6 text-night-200">
+                <div class="mb-1 font-sans text-[11px] font-semibold tracking-wider text-night-300 uppercase">Byte</div>
+                <div>offset   <span class="text-white">@s</span> (@($"${s:X}"))</div>
+                <div>file offset  <span class="text-chip-300">$@(s.ToString("X6"))</span></div>
+                @if (s == 0) { <div class="text-night-400">start of file</div> }
+                <div class="mt-2">hex      <span class="text-white">$@bytes[s].ToString("X2")</span></div>
+                <div>decimal  <span class="text-white">@bytes[s]</span></div>
+                <div>signed   <span class="text-white">@((sbyte)bytes[s])</span></div>
+                <div>binary   <span class="text-white">%@Convert.ToString(bytes[s], 2).PadLeft(8, '0')</span></div>
+                <div>char     <span class="text-white">@CharOf(bytes[s]).Text</span> (@charset)</div>
+                @if (ChipOf(s) is { } chip)
+                {
+                    <div class="mt-2">bank     <span class="text-white">@chip.Bank</span></div>
+                    <div>segment offset <span class="text-chip-300">$@((s - chip.Data).ToString("X4"))</span></div>
+                }
+                @if (s + 1 < bytes.Length)
+                {
+                    int word = bytes[s] | bytes[s + 1] << 8;
+                    <div class="mt-2">word     <span class="text-white">$@word.ToString("X4")</span></div>
+                    <div>         <span class="text-white">@word</span></div>
+                }
+            </aside>
+        }
+        @if (chips.Count > 0)
+        {
+            <aside class="w-56 shrink-0 overflow-y-auto border-l border-night-800 bg-night-950 p-3 text-xs text-night-200">
+                <div class="mb-1 text-[11px] font-semibold tracking-wider text-night-300 uppercase">Chips</div>
+                @foreach (var chip in chips)
+                {
+                    <button class="block w-full rounded px-1 py-0.5 text-left font-mono hover:bg-night-800" @onclick="() => Show(chip.Data)">
+                        bank @chip.Bank <span class="text-chip-300">$@chip.Data.ToString("X6")</span> <span class="text-night-400">@chip.Size bytes</span>
+                    </button>
+                }
+            </aside>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Project Project { get; set; } = default!;
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter] public bool Visible { get; set; }
+
+    [Inject] IJSRuntime JS { get; set; } = default!;
+
+    byte[] bytes = [];
+    int[] rows = [];
+    int? selected;
+    string charset = "ascii";
+    string goTo = "";
+    string? error;
+
+    readonly string scrollId = "hex-" + Guid.NewGuid().ToString("N")[..8];
+
+
+    protected override void OnInitialized() => Load();
+
+    public void Load()
+    {
+        try
+        {
+            bytes = Project.ReadBytes(Path);
+            rows = Enumerable.Range(0, (bytes.Length + 15) / 16).ToArray();
+
+            ReadCartridge();
+            if (selected >= bytes.Length) selected = null;
+            error = null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            error = e.Message;
+        }
+    }
+
+    // File offsets are independent of ROM mapping or file extension.
+    string AddressText(int row) => $"{row * 16:X6}";
+
+    // A78 metadata identifies payload segments without guessing their CPU mapping.
+    sealed record Chip(int Packet, int Data, int Bank, int Load, int Size);
+    readonly List<Chip> chips = [];
+    string? cartridge;
+
+    static int Big(byte[] b, int at, int size) => size == 2 ? b[at] << 8 | b[at + 1] : b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3];
+
+    void ReadCartridge()
+    {
+        chips.Clear();
+        cartridge = null;
+        if (bytes.Length < 128 || System.Text.Encoding.ASCII.GetString(bytes, 1, 9) != "ATARI7800") return;
+        string name = System.Text.Encoding.ASCII.GetString(bytes, 17, 32).TrimEnd('\0', ' ');
+        cartridge = $"\"{name}\", A78 v{bytes[0]}, flags ${Big(bytes, 53, 2):X4}";
+        // Display payload banks as file segments, without inferring an unsupported mapper.
+        for (int offset = 128, bank = 0; offset < bytes.Length; offset += 16384, bank++)
+            chips.Add(new Chip(offset, offset, bank, 0, Math.Min(16384, bytes.Length - offset)));
+        cartridge += $", {chips.Count} ROM segments";
+    }
+
+    Chip? ChipOf(int at) => chips.FirstOrDefault(c => at >= c.Data && at < c.Data + c.Size);
+
+    async Task Show(int offset)
+    {
+        selected = offset;
+        await EnsureScrollAsync();
+        if (scroll is not null) await scroll.InvokeVoidAsync("to", offset / 16 * 24);
+    }
+
+    string ByteClass(int at) =>
+        at == selected ? "bg-chip-400 text-night-900"
+
+        : chips.Count > 0 && ChipOf(at) is null ? "text-chip-600"
+        : bytes[at] == 0 ? "text-night-400"
+        : "text-night-100";
+
+    IJSObjectReference? scrollModule, scroll;
+    async Task EnsureScrollAsync()
+    {
+        if (scroll is not null) return;
+        scrollModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/hex-view.js");
+        scroll = await scrollModule.InvokeAsync<IJSObjectReference>("create", scrollId);
+    }
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (scroll is not null) { await scroll.InvokeVoidAsync("dispose"); await scroll.DisposeAsync(); }
+            if (scrollModule is not null) await scrollModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    // Hexadecimal and decimal input both identify a file offset.
+    async Task GoTo()
+    {
+        string text = goTo.Trim();
+        int? offset = null;
+        if (text.StartsWith('$') && int.TryParse(text[1..], System.Globalization.NumberStyles.HexNumber, null, out int hex))
+            offset = hex;
+        else if (int.TryParse(text.TrimStart('+'), out int number))
+            offset = number;
+        if (offset is not int at || at < 0 || at >= bytes.Length)
+        {
+            error = $"{text} is outside the file";
+            return;
+        }
+        error = null;
+        await Show(at);
+    }
+
+    // Binary inspection uses ASCII; non-printable bytes are shown as dots.
+    (string Text, bool Reverse) CharOf(byte value) =>
+        (value is >= 0x20 and < 0x7F ? ((char)value).ToString() : "·", false);
+}
