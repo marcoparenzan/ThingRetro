@@ -5,18 +5,18 @@ using ThingRetroEmu.Video;
 using ThingRetroEmu.WinForms;
 namespace ThingNES.Computer;
 
-/// <summary>Thing64-style Computer: common monitor/cables, Peripherals/Video and screen context menu.</summary>
+/// <summary>Thing64-style Computer: common monitor/cables, screen context menu.</summary>
 public sealed class ComputerForm : Form
 {
     readonly ILogger<ComputerForm> logger;
     readonly MonitorControl monitor = new() { Dock = DockStyle.Fill };
-    readonly MenuStrip menuBar = new();
     readonly System.Windows.Forms.Timer timer = new() { Interval = 8 };
     readonly Stopwatch clock = new();
     readonly FramePacer pacer = new();
     readonly AudioSplitter splitter = new();
     readonly PcSpeakers? speakers;
     VideoMenu video;
+    readonly WindowChrome chrome;
     AudioCable? audioCable;
     WaveRecorder? recorder;
     NesMachine? machine;
@@ -27,11 +27,12 @@ public sealed class ComputerForm : Form
     public ComputerForm(ILogger<ComputerForm> logger)
     {
         this.logger=logger; Text="ThingNES"; StartPosition=FormStartPosition.CenterScreen; KeyPreview=true;
-        Controls.Add(monitor); MainMenuStrip=menuBar; Controls.Add(menuBar);
+        Controls.Add(monitor);
         video=new VideoMenu(new VideoPort(),monitor);
+        chrome=new WindowChrome(this,monitor);
         try { speakers=new PcSpeakers { Muted=true }; splitter.Connect(speakers); }
         catch(InvalidOperationException ex) { logger.LogWarning(ex,"Audio device unavailable"); }
-        BuildMenus(); ClientSize=new Size(monitor.Width,monitor.Height+menuBar.PreferredSize.Height);
+        BuildMenus();
         monitor.AllowDrop=true;
         monitor.DragEnter+=(_,e)=>{ if(DroppedFile(e) is not null)e.Effect=DragDropEffects.Copy; };
         monitor.DragDrop+=(_,e)=>{ if(DroppedFile(e) is string path)Open(path); };
@@ -41,14 +42,11 @@ public sealed class ComputerForm : Form
     }
     void BuildMenus()
     {
-        foreach(ToolStripItem item in menuBar.Items.Cast<ToolStripItem>().ToArray())item.Dispose(); menuBar.Items.Clear();
-        var peripherals=new ToolStripMenuItem("Peripherals"); AddPeripherals(peripherals.DropDownItems);
-        menuBar.Items.Add(peripherals);menuBar.Items.Add(video.CreateItem());
         monitor.ContextMenuStrip?.Dispose(); var context=new ContextMenuStrip();
         context.Items.Add(new ToolStripMenuItem("NES controller 1: Z=A, X=B, Shift=Select, Enter=Start, arrows") { Enabled=false });
         var sound=new ToolStripMenuItem("Audio") { CheckOnClick=true, Enabled=speakers is not null, Checked=speakers is not null&&!speakers.Muted };
         sound.CheckedChanged+=(_,_)=>{ if(speakers is not null)speakers.Muted=!sound.Checked; }; context.Items.Add(sound);
-        AddPeripherals(context.Items);context.Items.Add(video.CreateItem());
+        AddPeripherals(context.Items);context.Items.Add(video.CreateItem());context.Items.Add(chrome.CreateItem());
         var pause=new ToolStripMenuItem("Pause",null,(_,_)=>SetRunning(!running)) { ShortcutKeys=Keys.F5 };
         context.Items.Add(pause);
         context.Items.Add(new ToolStripMenuItem("Step frame",null,(_,_)=>StepFrame()) { ShortcutKeys=Keys.F10 });

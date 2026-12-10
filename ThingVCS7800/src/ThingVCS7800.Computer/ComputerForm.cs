@@ -44,19 +44,11 @@ public sealed class ComputerForm : Form
         catch (InvalidOperationException ex) { logger.LogWarning(ex, "Audio device unavailable"); }
         audioCable = new AudioCable(computer.Board.Audio, audioSplitter);
 
-        var menuBar = new MenuStrip();
-        var peripheralMenu = new ToolStripMenuItem("Peripherals");
-        AddPeripherals(peripheralMenu.DropDownItems);
-        menuBar.Items.Add(peripheralMenu);
-        menuBar.Items.Add(video.CreateItem());
-        MainMenuStrip = menuBar;
-        Controls.Add(menuBar);
-        ClientSize = new Size(monitor.Width, monitor.Height + menuBar.PreferredSize.Height);
-
         var context = new ContextMenuStrip();
         controlPorts = new ControlPortSelector(computer.Board.ControlPort1, computer.Board.ControlPort2, monitor, allowAnalogDevices: false, twoButtons: true);
         controlPorts.Select(1, new(ControlPortSource.ArrowsJoystick));
         controlPorts.AddMenuItems(context.Items);
+        var chrome = new WindowChrome(this, monitor);   // no analog devices: the mouse is never the machine's
         context.Items.Add(new ToolStripMenuItem("7800 joystick — Ctrl/Shift fire 1/2; keypad 0/Decimal; USB buttons 1/2") { Enabled = false });
         context.Items.Add(new ToolStripSeparator());
         var audioItem = new ToolStripMenuItem("Enable audio — TIA / POKEY functional") { Enabled = speakers is not null };
@@ -64,6 +56,7 @@ public sealed class ComputerForm : Form
         context.Items.Add(audioItem);
         AddPeripherals(context.Items);
         context.Items.Add(video.CreateItem());
+        context.Items.Add(chrome.CreateItem());
         AddPause(context.Items);
         context.Items.Add(new ToolStripMenuItem("Reset", null, (_, _) => Reset()) { ShortcutKeys = Keys.F2 });
         monitor.ContextMenuStrip = context;

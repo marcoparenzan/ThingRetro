@@ -47,6 +47,31 @@ public class MonitorControl : UserControl, IMonitor
     [DefaultValue(true)]
     public bool KeepAspectRatio { get; set; } = true;
 
+    /// <summary>
+    /// The shape of the screen the picture is shown on (4.0 / 3 for a TV of the time). Null: the picture's own proportions.
+    /// Only with <see cref="KeepAspectRatio"/>.
+    /// </summary>
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public double? ScreenAspect
+    {
+        get => screenAspect;
+        set
+        {
+            screenAspect = value;
+            Invalidate();
+        }
+    }
+
+    double? screenAspect;
+
+    /// <summary>The proportions the picture is shown with.</summary>
+    [Browsable(false)]
+    public double DisplayAspect
+    {
+        get { lock (frameLock) return screenAspect ?? mode.DisplayAspect; }
+    }
+
     /// <summary>Frames received from the video cable since the control exists.</summary>
     [Browsable(false)]
     public long FramesReceived => Interlocked.Read(ref framesReceived);
@@ -106,8 +131,7 @@ public class MonitorControl : UserControl, IMonitor
             var area = ClientRectangle;
             if (!KeepAspectRatio || area.Width == 0 || area.Height == 0) return area;
 
-            double aspect;
-            lock (frameLock) aspect = mode.DisplayAspect;
+            double aspect = DisplayAspect;
             double areaAspect = (double)area.Width / area.Height;
             int scaledWidth = areaAspect > aspect ? (int)(area.Height * aspect) : area.Width;
             int scaledHeight = areaAspect > aspect ? area.Height : (int)(area.Width / aspect);

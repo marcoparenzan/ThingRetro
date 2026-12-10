@@ -505,3 +505,13 @@ Fifteen new synthetic mapper cases cover fixed/switched banks, masks, bus confli
 
 
 
+
+## Desktop computer windows
+
+Thing64, Thing65, ThingNES and ThingVCS7800 have no menu bar and no title bar. They open in the middle of the screen,
+covering at least half of it, with a 4:3 picture and with pure black see-through. Everything is in the context menu: right
+click the picture, click the small handle in the top right corner, or press the Menu key or Shift+F10. Its **Window** item
+shows the title bar (needed to resize by dragging), turns the transparency, the 4:3 picture or the handle off, and
+maximizes, minimizes or closes the window. Move the window by dragging the picture or the handle (only the handle when the
+PC mouse is plugged into the machine as paddles or 1351). Transparent pixels do not take the mouse: a click on them reaches
+the window behind. Composite video modes may not produce pure black, which then stays opaque. These choices are not saved.
