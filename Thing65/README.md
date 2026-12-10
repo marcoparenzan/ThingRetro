@@ -182,7 +182,7 @@ and assembler libraries are `net10.0`).
 
 ```powershell
 dotnet build src/Thing65.slnx
-./tools/Install-Tool.ps1          # packs the command line and installs it as the global tool "thing65"
+../tools/Install-Tool.ps1 -Machine Thing65  # packs the command line and installs it as the global tool "thing65"
 ```
 
 Then, from any folder:

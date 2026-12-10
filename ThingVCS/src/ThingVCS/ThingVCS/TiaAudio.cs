@@ -6,29 +6,33 @@ public interface ITiaAudioPinout
     void TickAudio(); // One board master clock, independent of CPU HALT.
 }
 
-/// <summary>Functional two-channel TIA audio. Polynomial phases and analogue output are approximate.</summary>
+public sealed record TiaAudioPhase(long MasterClock,int Phase,double Level);
+
+/// <summary>Separate divider/output phases; waveform internals and analogue output remain approximate.</summary>
 public sealed class TiaAudio
 {
     sealed class Channel
     {
         public int Control, Frequency, Volume, Counter, Divide31, Divide3;
         public int Poly4 = 15, Poly5 = 31, Poly9 = 511;
-        public bool High;
+        public bool High, ClockEnabled;
         public void Reset()
         {
             Control = Frequency = Volume = Counter = Divide31 = Divide3 = 0;
-            Poly4 = 15; Poly5 = 31; Poly9 = 511; High = false;
+            Poly4 = 15; Poly5 = 31; Poly9 = 511; High = ClockEnabled = false;
         }
         static int Shift(int value, int tap, int bits) =>
             (value >> 1) | (((value ^ (value >> tap)) & 1) << (bits - 1));
-        public void Clock()
+        public void Phase0()
+        {
+            // Compare AUDF here; changes after this phase do not cancel the pending pulse.
+            ClockEnabled = Counter == Frequency;
+            Counter = ClockEnabled || Counter == 31 ? 0 : Counter + 1;
+        }
+        public void Phase1()
         {
             if (Control is 0 or 11) { High = true; return; }
-            // Five-bit divider compares rather than truncates: lowering AUDF below
-            // an in-flight count wraps at 31 before matching the new value.
-            bool enabled = Counter == Frequency;
-            Counter = enabled || Counter == 31 ? 0 : Counter + 1;
-            if (!enabled) return;
+            if (!ClockEnabled) return;
             if (Control >= 12 && ++Divide3 < 3) return;
             Divide3 = 0;
             Poly5 = Shift(Poly5, 2, 5);
@@ -46,12 +50,27 @@ public sealed class TiaAudio
         }
     }
     readonly Channel[] channels = [new(), new()];
-    int masterDivider;
+    int masterPosition;
+    public Action<TiaAudioPhase>? PhaseTrace { get; set; }
     public long AudioClocks { get; private set; }
-    // 114 TIA colour clocks at master/2 (~31.4 kHz NTSC); not locked to MARIA scanlines.
-    // Uniform spacing approximates the internal two-phase audio clock.
+    public long DividerClocks { get; private set; }
+    public long MasterClocks { get; private set; }
+    public int MasterPosition => masterPosition;
+    // Mean interval only: phase-1 events have alternating 224/232-master-clock spacing.
+    // Phase events follow the Stella scheduler reference, not a measured 7800 trace.
     public const int MasterClocksPerAudioClock = 228;
-    public double AudioLevel => channels.Sum(c => (c.Control is 0 or 11 || c.High) ? c.Volume / 30.0 : 0);
+    public double AudioLevel
+    {
+        get
+        {
+            // Two fixed channels: no enumerable or iterator in the sample path.
+            var first = channels[0];
+            var second = channels[1];
+            double left = (first.Control is 0 or 11 || first.High) ? first.Volume / 30.0 : 0;
+            double right = (second.Control is 0 or 11 || second.High) ? second.Volume / 30.0 : 0;
+            return left + right;
+        }
+    }
     public byte RegisterValue(int register) => register switch
     {
         0x15 or 0x16 => (byte)channels[register - 0x15].Control,
@@ -70,9 +89,28 @@ public sealed class TiaAudio
     }
     public void Tick()
     {
-        if (++masterDivider < MasterClocksPerAudioClock) return;
-        masterDivider = 0; AudioClocks++;
-        foreach (var channel in channels) channel.Clock();
+        MasterClocks++;
+        masterPosition++;
+        // TIA color clocks 9/81 and 37/149, sampled after clocks 10/82 and 38/150.
+        if (masterPosition is 20 or 164)
+        {
+            DividerClocks++;
+            foreach (var channel in channels) channel.Phase0();
+            PhaseTrace?.Invoke(new(MasterClocks,0,AudioLevel));
+        }
+        if (masterPosition is 76 or 300)
+        {
+            AudioClocks++;
+            foreach (var channel in channels) channel.Phase1();
+            PhaseTrace?.Invoke(new(MasterClocks,1,AudioLevel));
+        }
+        if(masterPosition==456)masterPosition=0;
     }
-    public void Reset() { masterDivider = 0; AudioClocks = 0; foreach (var channel in channels) channel.Reset(); }
+    public static long ExpectedAudioClocks(long masterClocks)
+    {
+        if(masterClocks<0)throw new ArgumentOutOfRangeException(nameof(masterClocks));
+        long complete=masterClocks/456, remaining=masterClocks%456;
+        return complete*2+(remaining>=76?1:0)+(remaining>=300?1:0);
+    }
+    public void Reset() { masterPosition = 0; MasterClocks = DividerClocks = AudioClocks = 0; foreach (var channel in channels) channel.Reset(); }
 }

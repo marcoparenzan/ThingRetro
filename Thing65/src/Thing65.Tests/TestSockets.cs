@@ -47,7 +47,7 @@ public sealed class SocketTests
     {
         var board = NewBoard();
 
-        Assert.ThrowsException<InvalidOperationException>(() => board.SidSocket.Insert(new SidProbe()));
+        Assert.ThrowsExactly<InvalidOperationException>(() => board.SidSocket.Insert(new SidProbe()));
         Assert.IsFalse(board.SidSocket.IsEmpty);
     }
 

@@ -369,7 +369,7 @@ From a picture to the data the VIC-II reads, with no external libraries.
 
 ## The command line (`Thing65`)
 
-`thing65` is built with Spectre.Console and packaged as a .NET global tool (`tools/Install-Tool.ps1`).
+`thing65` is built with Spectre.Console and packaged as a .NET global tool (`../tools/Install-Tool.ps1`).
 
 - **`asm`, `basic`, `build`** run in the command line itself, with `ThingCommodore.Build`: `ProgramBuilder` turns a `.asm` or `.bas` into a
   `.prg`; `BuildManifest` reads a JSON manifest that lists the outputs (programs, and cartridges made of assembled

@@ -160,6 +160,10 @@ public sealed class MemoryViewTests
         Assert.AreEqual(0x55, memory.Ram[0xA000], "the RAM under the ROM");
         Assert.AreNotEqual(0x55, board.Peek(0xA000), "the CPU reads the ROM there");
         Assert.AreEqual(0x01, memory.Ram[0x0400]);
+        Assert.AreEqual(board.Peek(0xA000), memory.BasicRom[0]);
+        Assert.AreEqual(board.Peek(0xBFFF), memory.BasicRom[^1]);
+        Assert.AreEqual(board.Peek(0xE000), memory.KernalRom[0]);
+        Assert.AreEqual(board.Peek(0xFFFF), memory.KernalRom[^1]);
         Assert.AreEqual(0x0400, memory.ScreenAddress);
         Assert.AreEqual(0x1000, memory.CharsetAddress);
         Assert.IsTrue(memory.CharsetIsRom);

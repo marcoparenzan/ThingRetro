@@ -98,7 +98,7 @@ public static class CharsetUsers
 
     // The .asm files of the project, but the ones in the folders of the tools (the names that start with a dot)
     public static IEnumerable<string> AsmFiles(Project project) =>
-        Directory.EnumerateFiles(project.Folder, "*.asm", SearchOption.AllDirectories)
+        Directory.EnumerateFiles(project.Folder, "*", SearchOption.AllDirectories).Where(project.Editor.IsSource)
             .Where(f => !Path.GetRelativePath(project.Folder, f).Split(Path.DirectorySeparatorChar).Any(p => p.StartsWith('.')));
 
     public static List<Screen> Find(Project project, string charsetLabel, ProgramImage image)

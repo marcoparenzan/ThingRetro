@@ -1,0 +1,1 @@
+{"target":"Atari7800","source":"main.asm","output":"game.a78","mapper":"Linear","romSize":16384,"graphics":[{"name":"display","asset":"tiles.maria.json"}]}

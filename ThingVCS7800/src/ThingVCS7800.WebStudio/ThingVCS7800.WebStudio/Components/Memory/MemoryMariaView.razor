@@ -1,0 +1,69 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@* Host/sidebar geometry copied from Thing64 memory viewers; metadata and bytes remain in browser. *@
+<div role="region" aria-label="MARIA @Kind" class="@(Active ? "flex" : "hidden") min-h-0 flex-1">
+    <div @ref="host" class="min-w-0 flex-1 overflow-auto"></div>
+    <aside class="w-64 shrink-0 space-y-3 overflow-y-auto border-l border-night-800 bg-night-950 p-3">
+        <div class="space-y-1">
+            <div class="text-[11px] font-semibold tracking-wider text-night-300 uppercase">MARIA @Kind</div>
+            <p class="text-night-400">Detached snapshot. No bus reads, live raster writes or compositing are replayed. Palette colors are approximate.</p>
+        </div>
+        @if(Kind != "palettes")
+        {
+            <div class="space-y-1">
+                <label class="flex items-center justify-between gap-2">address (hex)<input class="field w-20 py-0.5 font-mono" @bind="address" @bind:after="Push" /></label>
+                <button class="tool border border-night-700" disabled="@(renderer is null)" @onclick="FromMaria">As MARIA shows it</button>
+                <p class="text-night-400">@(Kind == "dll" ? "Starts at DPP." : "First object's raw graphics (first character for indirect objects). Unknown inherited modes are rejected.")</p>
+            </div>
+        }
+        @if(Kind == "graphics")
+        {
+            <div class="space-y-1">
+                <label class="flex items-center justify-between gap-2">mode<select class="field py-0.5" @bind="mode" @bind:after="Push">@foreach(var choice in ThingVCS7800.WebStudio.Graphics.MariaModeCodec.Modes){<option value="@choice">@choice</option>}</select></label>
+                <label class="flex items-center justify-between gap-2">bytes wide<input class="field w-16 py-0.5" type="number" min="1" max="64" @bind="width" @bind:after="Push" /></label>
+                <label class="flex items-center justify-between gap-2">lines<input class="field w-16 py-0.5" type="number" min="1" max="256" @bind="height" @bind:after="Push" /></label>
+                <label class="flex items-center justify-between gap-2">row stride<input class="field w-20 py-0.5" type="number" min="-65535" max="65535" @bind="stride" @bind:after="Push" /></label>
+                <label class="flex items-center justify-between gap-2">palette<input class="field w-16 py-0.5" type="number" min="0" max="7" @bind="palette" @bind:after="Push" /></label>
+                <p class="text-night-400">Unavailable bytes: -- and gray hatch, never assumed zero. Negative stride inspects descending zone offsets.</p>
+            </div>
+        }
+        @if(Kind == "dll")
+        {
+            <label class="flex items-center justify-between gap-2">inspect lines<input class="field w-16 py-0.5" type="number" min="1" max="312" @bind="lines" @bind:after="Push" /></label>
+            <p class="text-night-400">Bounded to 312 zones and 64 objects per zone. Click an address to inspect raw bytes in Graphics. Holey flags and DLI are reported, not simulated.</p>
+        }
+        <p class="text-yellow-300">@message</p>
+    </aside>
+</div>
+@code {
+    [Parameter] public bool Active {get;set;}
+    [Parameter] public string Kind {get;set;}="graphics";
+    [Parameter] public EventCallback<int> OnInspectAddress {get;set;}
+    ElementReference host;
+    string address="D000",mode="160A",message="";
+    int width=4,height=16,stride=4,palette,lines=242;
+    IJSObjectReference? module,renderer;
+    DotNetObjectReference<MemoryMariaView>? self;
+    public sealed record ViewSettings(int Address,int Width,int Height,int Stride,int Palette,int Lines,string Mode);
+    ViewSettings Settings()=>new(int.TryParse(address,System.Globalization.NumberStyles.HexNumber,null,out int value)?value:-1,width,height,stride,palette,lines,mode);
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if(renderer is null){module=await JS.InvokeAsync<IJSObjectReference>("import","./js/memory-maria.js");self=DotNetObjectReference.Create(this);renderer=await module.InvokeAsync<IJSObjectReference>("create",host,Kind,Settings(),self);StateHasChanged();}
+        else await Push();
+    }
+    async Task Push(){if(renderer is not null)await renderer.InvokeVoidAsync("update",Settings());}
+    async Task FromMaria()
+    {
+        if(renderer is null)return;
+        try{var result=await renderer.InvokeAsync<ViewSettings>("fromMaria");address=result.Address.ToString("X4");width=result.Width;height=result.Height;stride=result.Stride;palette=result.Palette;mode=result.Mode;message="";}
+        catch(JSException ex){message=ex.Message;}
+    }
+    [JSInvokable] public Task InspectAddress(int value)=>OnInspectAddress.InvokeAsync(value);
+    public async Task Jump(int value){address=value.ToString("X4");message="";await Push();StateHasChanged();}
+    public async ValueTask DisposeAsync()
+    {
+        try{if(renderer is not null){await renderer.InvokeVoidAsync("dispose");await renderer.DisposeAsync();}if(module is not null)await module.DisposeAsync();}
+        catch(JSDisconnectedException){}
+        self?.Dispose();
+    }
+}

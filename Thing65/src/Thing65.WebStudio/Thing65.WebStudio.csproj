@@ -9,11 +9,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
-  <!-- RalfAI (the assistant) comes from the local feed of nuget.config. It brings SixLabors.ImageSharp 3.1.11, which
-       has known vulnerabilities fixed only in 4.x: the upgrade belongs to RalfAI (its image tools are built on 3.x) -->
+  <!-- Updated RalfAI assistant from the configured local feed, aligned with Studio 7800. -->
   <ItemGroup>
-    <PackageReference Include="RalfAI.Core" Version="1.0.5" />
-    <PackageReference Include="Markdig" Version="1.4.0" />
+    <PackageReference Include="RalfAI.Core" Version="1.0.8" />
+    <PackageReference Include="Markdig" Version="1.5.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,8 +25,7 @@
        Program.cs at the path in their name (linked static web assets come out empty in development) -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\..\ThingMOS\src\ThingMOS\Asm\Editor\asm6502.js" LogicalName="wwwroot/js/asm6502.js" />
-    <EmbeddedResource Include="..\..\images\logos\thing65-logo-600x200.png;..\..\images\icons\thing65-chip-16.png;..\..\images\icons\thing65-chip-32.png;..\..\images\icons\thing65-chip-64.png;..\..\images\icons\thing65-chip-256.png"
-                      LogicalName="wwwroot/img/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\images\logos\thing65-logo-600x200.png;..\..\images\icons\thing65-chip-16.png;..\..\images\icons\thing65-chip-32.png;..\..\images\icons\thing65-chip-64.png;..\..\images\icons\thing65-chip-256.png" LogicalName="wwwroot/img/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

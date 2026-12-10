@@ -1,0 +1,77 @@
+@using ThingVCS7800.WebStudio.Components.Memory
+
+@* Copied from Thing64 MemoryViewer. Atari exposes available memory with a validity mask, not VIC-II views.
+   I/O and unknown chips stay unavailable. Navigation runs in the browser without bus reads. *@
+<div class="@(Visible ? "flex" : "hidden") absolute inset-0 z-10 flex-col overflow-hidden bg-night-900 text-xs text-night-200">
+    <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-night-800 bg-night-950 px-3 py-2">
+        <span class="text-sm font-semibold text-white">Memory</span>
+        <span class="text-night-400">@(HasMemory ? $"snapshot of {takenAt:HH:mm:ss}" : "no snapshot yet")</span>
+        <button class="tool border border-night-700" @onclick="OnSnapshot" title="Take the memory of the running Atari 7800 again">📷 Snapshot</button>
+        <label>DLL scanline budget <input aria-label="Export DLL scanline budget" type="number" min="1" max="312" @bind="exportLines" class="w-16 bg-night-800" /></label>
+        <button class="tool border border-night-700" disabled="@(!browserSnapshot || ExportBusy)" @onclick="() => OnExportMaria.InvokeAsync(exportLines)" title="Export representable direct eight-row objects and original palette latches, not PNG conversion">Export snapshot MARIA</button>
+        <span class="mx-1 h-5 border-l border-night-700"></span>
+        @foreach (var (key, label) in Views)
+        {
+            string choice = key;
+            <button class="@(view == choice ? "border-chip-400 bg-night-700 text-white" : "border-night-600") rounded border px-2 py-1" @onclick="() => view = choice">@label</button>
+        }
+        <button class="tool ml-auto border border-night-700" @onclick="OnClose" title="Back to the Atari 7800">✕ Close</button>
+    </div>
+
+    @if (!HasMemory)
+    {
+        <div class="flex flex-1 flex-col items-center justify-center gap-3 text-night-300">
+            <p>The memory viewer shows the 64 KB of the running Atari 7800. Run a program, then take a snapshot.</p>
+            <button class="rounded-md border border-night-600 px-3 py-1.5 text-sm hover:border-chip-400" @onclick="OnSnapshot">📷 Snapshot</button>
+        </div>
+    }
+    else
+    {
+        @* All the viewers stay: each keeps its offset and its settings while another one is in front *@
+        <div class="flex min-h-0 flex-1 flex-col">
+            <MemoryDump Active='view == "dump"' Snapshot="Snapshot" BrowserSnapshot="browserSnapshot" />
+            @if(browserSnapshot)
+            {
+                <MemoryMariaView @ref="graphics" Active='view == "graphics"' Kind="graphics" />
+                <MemoryMariaView Active='view == "dll"' Kind="dll" OnInspectAddress="InspectGraphics" />
+                <MemoryMariaView Active='view == "palettes"' Kind="palettes" />
+            }
+            else if(view != "dump")
+            {
+                <p class="p-4 text-night-300">MARIA metadata is unavailable in the legacy RAM-only snapshot. Take a browser Snapshot.</p>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback OnSnapshot { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<int> OnExportMaria { get; set; }
+    [Parameter] public bool ExportBusy { get; set; }
+    int exportLines = 8;
+
+    static readonly (string Key, string Label)[] Views =
+    [
+        ("dump", "Bytes"), ("graphics", "Graphics"), ("dll", "Display list"), ("palettes", "Palettes"),
+    ];
+
+    MemoryMariaView? graphics;
+    async Task InspectGraphics(int address){view="graphics";if(graphics is not null)await graphics.Jump(address);}
+    string view = "dump";
+    DateTime takenAt;
+
+    [Parameter] public byte?[]? Snapshot { get; set; }
+    bool browserSnapshot;
+    public bool HasMemory => browserSnapshot || Snapshot is { Length: 65536 };
+
+    // A new snapshot is in the browser (studio.js has handed it to memory-view.js): the viewers redraw by themselves
+    public void SnapshotTaken()
+    {
+
+        browserSnapshot = true;
+        takenAt = DateTime.Now;
+        StateHasChanged();
+    }
+}

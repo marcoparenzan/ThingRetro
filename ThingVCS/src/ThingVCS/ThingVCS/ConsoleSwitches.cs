@@ -6,6 +6,15 @@ public sealed class ConsoleSwitches
     public bool ResetPressed { get; set; }
     public bool SelectPressed { get; set; }
     public bool PausePressed { get; set; }
+    public bool Color2600 {get;set;}=true;
+    public byte Read2600Contacts()
+    {
+        int value=0x37;
+        if(Color2600)value|=8;
+        if(ResetPressed)value&=~1;if(SelectPressed)value&=~2;
+        if(LeftDifficultyA)value|=0x40;if(RightDifficultyA)value|=0x80;
+        return (byte)value;
+    }
     public bool LeftDifficultyA { get; set; }
     public bool RightDifficultyA { get; set; }
 

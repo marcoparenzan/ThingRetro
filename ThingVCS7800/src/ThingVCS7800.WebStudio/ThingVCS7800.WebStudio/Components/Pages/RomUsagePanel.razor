@@ -1,0 +1,26 @@
+@if(Diagnostics is not null)
+{
+    <div class="text-night-200">
+        <div class="mb-1">Layout: @(Diagnostics.LayoutMatches ? "verified" : "MISMATCH") · SHA256 @Diagnostics.Sha256</div>
+        <div class="mb-2 text-night-400">256 bytes per block · blue code · green data/graphics · purple trampoline · amber reserved · dark free · mixed blocks use the highest-priority color</div>
+        @foreach(var bank in Diagnostics.Banks)
+        {
+            <div class="mb-2">
+                <div>Bank @bank.Bank · CPU $@bank.Origin.ToString("X4") · @bank.Used used / @bank.Reserved reserved / @bank.Free free bytes</div>
+                <div class="grid grid-cols-32 gap-px">
+                    @for(int i=0;i<bank.Blocks.Length;i++)
+                    {
+                        int block=i;byte kind=bank.Blocks[i];
+                        <span class="@Color(kind) h-3" title="@($"Bank {bank.Bank}: ${bank.Origin+block*256:X4}–${bank.Origin+block*256+255:X4}; {Description(kind)}")"></span>
+                    }
+                </div>
+            </div>
+        }
+        @foreach(var warning in Diagnostics.Warnings){<div class="text-amber-300">Warning: @warning</div>}
+    </div>
+}
+@code {
+    [Parameter] public RomDiagnostics? Diagnostics {get;set;}
+    static string Color(byte flags)=>(flags&4)!=0?"bg-purple-500":(flags&2)!=0?"bg-emerald-500":(flags&1)!=0?"bg-sky-500":(flags&8)!=0?"bg-amber-500":"bg-night-800";
+    static string Description(byte flags)=>flags==0?"free":string.Join(", ",new[]{(flags&1)!=0?"code":null,(flags&2)!=0?"data/graphics":null,(flags&4)!=0?"trampoline":null,(flags&8)!=0?"reserved":null}.Where(s=>s is not null));
+}

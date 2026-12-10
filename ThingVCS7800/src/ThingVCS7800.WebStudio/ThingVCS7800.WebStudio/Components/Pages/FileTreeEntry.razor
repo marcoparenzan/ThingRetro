@@ -1,0 +1,15 @@
+@{ bool open=Expanded.Contains(Entry.Path); string icon=Entry.IsFolder?(open?"▾ 📂":"▸ 📁"):"⚙"; }
+<div class="@(Entry.Path == Selected ? "bg-night-700 text-white" : "hover:bg-night-800") flex cursor-pointer items-center gap-1.5 truncate py-0.5 pr-2"
+     style="padding-left: @(8 + Depth * 14)px" @onclick="()=>OnSelect.InvokeAsync(Entry)" @ondblclick="()=>OnOpen.InvokeAsync(Entry)" title="@Entry.Path">
+    <span class="shrink-0 text-xs">@icon</span><span class="truncate @(Entry.Path == Active ? "text-chip-300" : null)">@Entry.Name</span>
+</div>
+@if(Entry.IsFolder&&open){foreach(var child in Entry.Children){<FileTreeEntry Entry="child" Depth="@(Depth+1)" Expanded="Expanded" Selected="Selected" Active="Active" OnSelect="OnSelect" OnOpen="OnOpen" />}}
+@code{
+[Parameter] public ProjectEntry Entry{get;set;}=default!;
+[Parameter] public int Depth{get;set;}
+[Parameter] public HashSet<string> Expanded{get;set;}=[];
+[Parameter] public string? Selected{get;set;}
+[Parameter] public string? Active{get;set;}
+[Parameter] public EventCallback<ProjectEntry> OnSelect{get;set;}
+[Parameter] public EventCallback<ProjectEntry> OnOpen{get;set;}
+}

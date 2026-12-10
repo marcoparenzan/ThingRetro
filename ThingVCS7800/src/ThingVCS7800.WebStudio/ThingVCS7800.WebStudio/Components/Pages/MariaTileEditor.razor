@@ -1,0 +1,201 @@
+@using ThingVCS7800.WebStudio.Graphics
+@* Toolbar, drawing-area and gallery geometry taken from Thing64 CharsetEditor. Data uses MARIA packing and palette rules, not VIC-II. *@
+<div class="absolute inset-0 flex flex-col overflow-hidden @(Visible ? null : "invisible")">
+    <div class="flex flex-wrap items-center gap-2 border-b border-night-800 bg-night-950 px-3 py-2 text-xs text-night-200">
+        <span class="mr-2 font-mono text-chip-300">@File · @(set?.Mode ?? "160A")</span>
+        <button class="@(fill ? "border-night-600" : "border-chip-400 bg-night-700 text-white") rounded border px-2 py-1" @onclick="() => fill = false">✎ Pencil</button>
+        <button class="@(fill ? "border-chip-400 bg-night-700 text-white" : "border-night-600") rounded border px-2 py-1" @onclick="() => fill = true">◩ Fill</button>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick='() => Transform("invert")' title="Swap codes 0↔3 and 1↔2">◐ Invert</button>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick='() => Transform("mirror")'>⇋ Mirror</button>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick='() => Transform("flip")'>⇵ Flip</button>
+        <button class="rounded border border-night-600 px-2 py-1 disabled:opacity-40" disabled title="A 4×8 tile is not square">↻ Rotate</button>
+        <span class="flex items-center gap-0.5" title="Slide the pixels; wrap at the edges">
+            slide
+            <button class="rounded border border-night-600 px-1.5 py-1" @onclick='() => Transform("slide", -1, 0)'>←</button>
+            <button class="rounded border border-night-600 px-1.5 py-1" @onclick='() => Transform("slide", 1, 0)'>→</button>
+            <button class="rounded border border-night-600 px-1.5 py-1" @onclick='() => Transform("slide", 0, -1)'>↑</button>
+            <button class="rounded border border-night-600 px-1.5 py-1" @onclick='() => Transform("slide", 0, 1)'>↓</button>
+        </span>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick='() => Transform("clear")'>⌫ Clear</button>
+        <button class="rounded border border-night-600 px-2 py-1 disabled:opacity-40" disabled="@(undo.Count == 0)" @onclick="Undo">↶ Undo</button>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick="Load">⟳ Reload</button>
+        <span class="ml-auto text-night-300">@status</span>
+    </div>
+    @if (error is not null) { <p class="m-3 rounded border border-red-800 bg-red-950/40 px-3 py-2 text-sm text-red-300">@error</p> }
+    @if (set is not null)
+    {
+        @if (paletteColor is int colorIndex)
+        {
+            <MariaPalettePicker Selected="set.CurrentColors[colorIndex]" OnSelect="SelectPaletteColor" OnClose="() => paletteColor = null" />
+        }
+        <div class="min-h-0 flex-1 overflow-auto p-4 text-xs text-night-200">
+            <div class="mb-2 flex flex-wrap items-center gap-3"><button class="text-sm text-white" @onclick="ToggleMap" title="Switch tile/map editing; selected tile and palette are the map pen">@(mapView ? "Map · pen tile " : "Tile ")@selected.ToString("X2")</button><span class="text-night-400">@(set.Width)×8 · @set.Mode · palette preview approximate</span></div>
+            @if(mapView)
+            {
+                <div class="mb-2 flex flex-wrap items-center gap-2">
+                    <label class="flex items-center gap-1" title="Indirect display-list objects using CHARBASE"><input type="checkbox" checked="@set.Indirect" @onchange="SetIndirect" /> indirect</label>
+                    @if(set.Indirect){<label>CWIDTH <select @key="(set.CharacterWidth, error)" class="field" value="@set.CharacterWidth" @onchange="SetCharacterWidth"><option value="1">1 byte</option><option value="2">2 bytes</option></select></label>}
+                    <label>columns <input class="field w-16" type="number" min="1" max="31" @bind="mapColumns" aria-label="Map columns" /></label>
+                    <label>rows <input class="field w-16" type="number" min="1" max="30" @bind="mapRows" aria-label="Map rows" /></label>
+                    <button class="rounded border border-night-600 px-2 py-1" @onclick="ResizeMap">@(cropPending == (mapColumns,mapRows) ? "Confirm crop cells" : "Resize map")</button>
+                    @if(cropPending is not null){<button class="rounded border border-night-600 px-2 py-1" @onclick="() => cropPending = null">Cancel crop</button>}
+                </div>
+            }
+            <div class="mb-2 flex flex-wrap items-center gap-1">
+                <button class="rounded border border-night-600 px-2 py-1" @onclick="SwitchMode" title="Reinterpret existing bytes; this does not preserve the image. Undo restores the old mode.">Reinterpret bytes as @NextMode</button>
+                <button class="mr-1 text-night-300" @onclick="NextPalette" title="Cycle eight register palettes; background is shared. Wide-write modes use only the high palette bit; 320C uses low bits as alternating color bits.">look: palette @set.ActivePalette</button>
+                @for (int c = 0; c < 4; c++)
+                {
+                    int color = c;
+                    <input type="text" maxlength="2" value="@set.CurrentColors[c].ToString("X2")" class="field w-12 font-mono" @onchange="e => ColorChanged(color, e)" @onfocus="() => paletteColor = color" title="Atari color byte (hex); focus to open the approximate palette" />
+                }
+            </div>
+            <div class="mb-2 flex flex-wrap items-center gap-2">
+                <span class="text-night-300">pencil:</span>
+                @for (int c = 0; c < set.CodeCount; c++)
+                {
+                    int code = c;
+                    byte colorValue = set.CodeColor(c);
+                    <button class="@(paintCode == code ? "ring-2 ring-chip-400" : "") flex items-center gap-1 rounded border border-night-600 px-2 py-1" @onclick="() => paintCode = code"><span class="h-4 w-4 rounded-sm border border-night-700" style="background: #@((ThingVCS.Maria.ApproximateArgb(colorValue) & 0xFFFFFF).ToString("X6"))"></span>@(code == 0 ? "transparent/background" : $"color {code}")</button>
+                }
+                <span class="text-night-400" title="320D shares two color bits across adjacent pixel pairs; horizontal Slide moves a pair. Wide-write cells with both low data bits zero remain transparent.">left button: pencil, right button: background · hardware pair/color restrictions apply</span>
+            </div>
+            <div class="relative mb-5 inline-block select-none" style="width: 256px; height: 256px" @onmousedown="Down" @onmousemove="Move" @onmouseup="Up" @onmouseleave="Up" @oncontextmenu:preventDefault>
+                <img src="@(mapView ? set.MapPreview() : set.Preview(selected))" alt="" draggable="false" class="pixelated pointer-events-none absolute inset-0 h-full w-full" />
+                <div class="pointer-events-none absolute inset-0" style="background-image: linear-gradient(to right, rgba(124,138,247,.35) 1px, transparent 1px), linear-gradient(to bottom, rgba(124,138,247,.35) 1px, transparent 1px); background-size: @(mapView ? 256.0 / set.Columns : 256.0 / set.Width)px @(mapView ? 256.0 / set.RowCount : 32)px"></div>
+            </div>
+            <div class="mb-1 flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-semibold tracking-wider text-night-300 uppercase">Tiles</span>
+                <button class="tool border border-night-700" @onclick="() => Add(false)" disabled="@(set.Tiles.Count >= 256)">＋ Tile</button>
+                <button class="tool border border-night-700" @onclick="() => Add(true)" disabled="@(set.Tiles.Count >= 256)">⧉ Duplicate</button>
+                <button class="tool border border-night-700" @onclick="Delete" disabled="@(set.Tiles.Count == 1)">🗑 Delete</button>
+            </div>
+            <div class="flex max-w-4xl flex-wrap gap-1">
+                @for (int c = 0; c < set.Tiles.Count; c++)
+                {
+                    int tile = c;
+                    <button class="@(selected == tile ? "ring-2 ring-chip-400" : "hover:ring-1 hover:ring-night-300") flex flex-col items-center rounded p-0.5" @onclick="() => selected = tile"><img src="@set.Preview(c)" alt="" class="pixelated h-8 w-8 border border-night-700" /><span class="font-mono text-[10px] text-night-400">@c.ToString("X2")</span></button>
+                }
+            </div>
+        </div>
+    }
+</div>
+@code {
+    [Parameter] public Project Project { get; set; } = default!;
+    [Parameter] public string File { get; set; } = "";
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> OnDirty { get; set; }
+    MariaTileSet? set;
+    string? error;
+    string status = "";
+    int selected, paintCode = 1;
+    int? paletteColor;
+    async Task SelectPaletteColor(byte value)
+    {
+        if (paletteColor is not int color) return;
+        paletteColor = null;
+        await ColorChanged(color, new ChangeEventArgs { Value = value.ToString("X2") });
+    }
+    bool fill, painting, mapView;
+    int mapColumns=1,mapRows=1;
+    (int,int)? cropPending;
+    async Task ToggleMap() { if(set is null)return; Up(); if(set.Cells is null){Remember();set.EnableMap();await Changed();} mapView=!mapView; mapColumns=set.Columns;mapRows=set.RowCount;cropPending=null; }
+    async Task SetIndirect(ChangeEventArgs e)
+    {
+        if(set is null)return;
+        try{var next=MariaTileSet.Parse(set.Json());next.Indirect=e.Value is true;next.Validate();Remember();set=next;error=null;await Changed();}
+        catch(InvalidDataException ex){error=ex.Message;}
+    }
+    async Task SetCharacterWidth(ChangeEventArgs e)
+    {
+        if(set is null)return;
+        int old=set.CharacterWidth;
+        try{set.CharacterWidth=int.Parse(e.Value?.ToString()??"1");set.Validate();set.CharacterWidth=old;Remember();set.CharacterWidth=int.Parse(e.Value?.ToString()??"1");error=null;await Changed();}
+        catch(Exception ex)when(ex is InvalidDataException or FormatException){set.CharacterWidth=old;error=ex.Message;}
+    }
+    async Task ResizeMap()
+    {
+        if(set is null)return;
+        try
+        {
+            if(MariaMapOperations.WouldCrop(set,mapColumns,mapRows) && cropPending!=(mapColumns,mapRows)) {cropPending=(mapColumns,mapRows);status="Resize would discard cells: confirm or cancel";return;}
+            Up();Remember();MariaMapOperations.Resize(set,mapColumns,mapRows,selected,set.ActivePalette);cropPending=null;error=null;await Changed();
+        }
+        catch(InvalidDataException ex){error=ex.Message;}
+    }
+    int[]? pixels;
+    readonly Stack<string> undo = new();
+    protected override void OnInitialized() => Load();
+    public void Reload() => Load();
+    void Load()
+    {
+        try { set = MariaTileSet.Parse(Project.ReadText(File)); selected = 0; undo.Clear(); error = null; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException) { error = ex.Message; set = null; }
+    }
+    void Remember() { if (set is not null) { if (undo.Count >= 64) undo.Clear(); undo.Push(set.Json()); } }
+    async Task Changed() { status = "Modified"; await OnDirty.InvokeAsync(true); }
+    async Task NextPalette() { if (set is null) return; Remember(); set.EnablePalettes(); set.ActivePalette = (set.ActivePalette + 1) & 7; await Changed(); }
+    string NextMode => set is null ? "320A" : MariaModeCodec.Modes[(Array.IndexOf(MariaModeCodec.Modes, set.Mode) + 1) % MariaModeCodec.Modes.Length];
+    async Task SwitchMode() { if (set is null) return; Remember(); Up(); set.Mode = NextMode; set.Version = 2; paintCode = 1; await Changed(); }
+    async Task Transform(string operation, int dx = 0, int dy = 0) { if (set is null) return; if(mapView) {try{Up();if(operation=="invert")throw new InvalidDataException("Invert is a pixel operation, not a map operation");Remember();MariaMapOperations.Transform(set,operation,selected,set.ActivePalette,dx,dy);error=null;await Changed();}catch(InvalidDataException ex){error=ex.Message;}return;} Remember(); set.Tiles[selected] = MariaTileSet.Encode(MariaTileSet.Transform(MariaTileSet.Decode(set.Tiles[selected], set.Mode), operation, dx, dy, set.Mode), set.Mode); await Changed(); }
+    async Task Undo() { if (undo.TryPop(out var json)) { set = MariaTileSet.Parse(json); selected = Math.Min(selected, set.Tiles.Count - 1); mapColumns=set.Columns;mapRows=set.RowCount;cropPending=null;Up(); await Changed(); } }
+    async Task Add(bool duplicate) { if (set is null || set.Tiles.Count >= 256) return; Remember(); set.Tiles.Add(duplicate ? (byte[])set.Tiles[selected].Clone() : new byte[8]); selected = set.Tiles.Count - 1; await Changed(); }
+    async Task Delete() { if (set is null || set.Tiles.Count == 1) return; if(set.Indirect && set.Cells!.Any(c => selected>=c.Tile && selected<c.Tile+set.CharacterWidth)){error="This byte is referenced by an indirect character; change the map first";return;} Remember(); int deleted=selected; set.Tiles.RemoveAt(selected); if(set.Cells is not null) set.Cells=set.Cells.Select(c=>c with {Tile=c.Tile==deleted?0:c.Tile>deleted?c.Tile-1:c.Tile}).ToList(); selected = Math.Min(selected, set.Tiles.Count - 1); await Changed(); }
+    async Task ColorChanged(int color, ChangeEventArgs e) { if (set is null) return; if (!byte.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.HexNumber, null, out var value)) { error = "Color must be a hex byte"; return; } Remember(); set.SetColor(color, value); error = null; await Changed(); }
+    async Task Down(MouseEventArgs e) { if (set is null) return; Remember(); pixels = MariaTileSet.Decode(set.Tiles[selected], set.Mode); painting = true; await Paint(e, e.Button == 2 ? 0 : paintCode); }
+    async Task Move(MouseEventArgs e) { if (painting && !fill && e.Buttons != 0) await Paint(e, (e.Buttons & 2) != 0 ? 0 : paintCode); }
+    void Up() { painting = false; pixels = null; }
+    async Task Paint(MouseEventArgs e, int code) { if (set is null || pixels is null) return; if(mapView)
+        {
+            int column=(int)(e.OffsetX*set.Columns/256), row=(int)(e.OffsetY*set.RowCount/256);
+            if(column<0||column>=set.Columns||row<0||row>=set.RowCount)return;
+            int index=row*set.Columns+column;
+            if(set.Cells is null||index>=set.Cells.Count)return;
+            if(e.Button==2||(e.Buttons&2)!=0){var cell=set.Cells[index];selected=cell.Tile;set.ActivePalette=cell.Palette;return;}
+            try{MariaMapOperations.Paint(set,column,row,selected,set.ActivePalette,fill);error=null;await Changed();}catch(InvalidDataException ex){error=ex.Message;}return;
+        }
+        int x = (int)(e.OffsetX / (256 / set.Width)), y = (int)(e.OffsetY / 32); if (x < 0 || x >= set.Width || y is < 0 or >= 8) return; code = Math.Min(code, set.CodeCount - 1); if (fill) MariaTileSet.Fill(pixels, x, y, code, set.Mode); else MariaModeCodec.Paint(pixels, y * set.Width + x, code, set.Mode); set.Tiles[selected] = MariaTileSet.Encode(pixels, set.Mode); await Changed(); }
+    public async Task Save()
+    {
+        if (set is null) return;
+        string placementPath = File[..^".maria.json".Length] + ".placement.json";
+        MariaPlacement? placement = null;
+        if (System.IO.File.Exists(Project.FullPath(placementPath)))
+        {
+            string json = Project.ReadText(placementPath);
+            if (json.Length > 8192) throw new System.IO.InvalidDataException("Placement configuration exceeds 8 KiB");
+            placement = System.Text.Json.JsonSerializer.Deserialize<MariaPlacement>(json) ?? throw new System.IO.InvalidDataException("Empty placement configuration");
+        }
+        bool fitsDisplay = set.Columns <= 31 && set.RowCount <= 30;
+        var display = fitsDisplay || placement is not null ? MariaDisplayLayout.Generate(set, placement) : null;
+        Project.WriteText(File, set.Json());
+        Project.WriteText(File[..^".maria.json".Length] + ".inc", set.Assembly());
+        System.IO.File.WriteAllBytes(Project.FullPath(File[..^".maria.json".Length] + ".bin"), set.Tiles.SelectMany(t => t).ToArray());
+        string stem = File[..^".maria.json".Length];
+        System.IO.File.WriteAllBytes(Project.FullPath(stem + ".rows.bin"), MariaAssetExporter.DisplayRows(set));
+        Project.WriteText(stem + ".layout.inc", MariaAssetExporter.LayoutInclude(set, MariaAssetExporter.Prefix(File)));
+        if(set.Indirect && display is not null)
+        {
+            System.IO.File.WriteAllBytes(Project.FullPath(stem+".map.bin"),set.Cells!.Select(c=>(byte)c.Tile).ToArray());
+            System.IO.File.WriteAllBytes(Project.FullPath(stem+".chars.bin"),display.Graphics.Bytes);
+        }
+        else
+        {
+            System.IO.File.Delete(Project.FullPath(stem+".map.bin"));System.IO.File.Delete(Project.FullPath(stem+".chars.bin"));
+        }
+        if (display is not null)
+        {
+            System.IO.File.WriteAllBytes(Project.FullPath(stem + ".dll.bin"), display.Dll.Bytes);
+            System.IO.File.WriteAllBytes(Project.FullPath(stem + ".dl.bin"), display.Lists.Bytes);
+            System.IO.File.WriteAllBytes(Project.FullPath(stem + ".dma.bin"), display.Graphics.Bytes);
+            Project.WriteText(stem + ".display.json", System.Text.Json.JsonSerializer.Serialize(display, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            status = "Saved asset and validated DLL/display-list/DMA layout";
+        }
+        else
+        {
+            foreach (string suffix in new[] { ".dll.bin", ".dl.bin", ".dma.bin", ".display.json" }) System.IO.File.Delete(Project.FullPath(stem + suffix));
+            status = "Saved asset only: display layout exceeds 31 columns / 30 tile rows";
+        }
+        await OnDirty.InvokeAsync(false);
+    }
+}

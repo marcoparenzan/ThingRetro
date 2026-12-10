@@ -90,6 +90,30 @@ public class MariaSequencerTests
         Assert.Equal(reads, memory.Reads.Count); Assert.False(maria.DmaBusy);
         maria.Reset(); Assert.Equal(0, maria.MasterClocks); Assert.False(maria.Nmi);
     }
+    [Theory]
+    [InlineData(35)]
+    [InlineData(60)]
+    [InlineData(450)]
+    public void ResetDiscardsActiveOrCompletedIteratorAndRestartsIdenticalFetches(int dot)
+    {
+        var (maria, memory) = Setup();
+        Advance(maria, 16 * 454 + dot);
+        maria.Reset();
+        memory.Reads.Clear();
+        maria.WriteRegister(0, 6);
+        maria.WriteRegister(1, 42);
+        maria.WriteRegister(2, 99);
+        maria.WriteRegister(12, 0x18);
+        maria.WriteRegister(28, 0x40);
+        Advance(maria, 18 * 454);
+
+        var (reference, referenceMemory) = Setup();
+        Advance(reference, 18 * 454);
+        Assert.Equal(referenceMemory.Reads.ToArray(), memory.Reads.ToArray());
+        Assert.Equal(reference.Framebuffer.ToArray(), maria.Framebuffer.ToArray());
+        Assert.Equal(reference.LastDmaClocks, maria.LastDmaClocks);
+    }
+
     sealed class CpuBus(Board board, Sally cpu) : IBus
     {
         public int Accesses;

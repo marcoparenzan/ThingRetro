@@ -306,8 +306,9 @@ public sealed class ProgramImage(Assembler.Result result)
     public static string MainSource(Project project)
     {
         string manifest = Path.Combine(project.Folder, Project.ManifestName);
-        if (File.Exists(manifest) && BuildManifest.Load(manifest).Outputs.FirstOrDefault(o => o.Source?.EndsWith(".asm", StringComparison.OrdinalIgnoreCase) == true) is { } output)
+        var settings = project.Editor;
+        if (File.Exists(manifest) && BuildManifest.Load(manifest).Outputs.FirstOrDefault(o => o.Source is { } source && settings.IsSource(source) && !source.EndsWith(".bas", StringComparison.OrdinalIgnoreCase)) is { } output)
             return output.Source!;
-        return "main.asm";
+        return settings.StartupFile is { } startup && settings.IsSource(startup) && !startup.EndsWith(".bas", StringComparison.OrdinalIgnoreCase) ? startup : "main.asm";
     }
 }

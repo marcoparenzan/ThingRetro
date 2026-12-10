@@ -40,16 +40,6 @@ public class ComputerForm : Form
             name => File.Exists(Path.Combine(RomFolder.DefaultPath, name)) ? File.ReadAllBytes(Path.Combine(RomFolder.DefaultPath, name)) : null,
             File.ReadAllBytes(Path.Combine(RomFolder.DefaultPath, "chargen")));
         peripherals = new PeripheralMenus(rack, this, "Thing65", RomFolder.DefaultPath, firstDevice: 9);
-        var menuBar = new MenuStrip();
-        var internalDrive = new ToolStripMenuItem("Disk (internal drive 8)");
-        AddDiskItems(internalDrive.DropDownItems);
-        var peripheralMenu = new ToolStripMenuItem("Peripherals");
-        peripherals.AddTo(peripheralMenu.DropDownItems);
-        menuBar.Items.AddRange([internalDrive, peripheralMenu, video.CreateItem()]);
-        MainMenuStrip = menuBar;
-        Controls.Add(menuBar);
-        ClientSize = new Size(monitor.Width, monitor.Height + menuBar.PreferredSize.Height);
-
         // The explicit connections: video output -> monitor, PC keyboard (on the monitor) -> C65 keyboard
         keyboardCable = new PcKeyboard(monitor, board.Keyboard);
 
@@ -68,6 +58,8 @@ public class ComputerForm : Form
         controlPorts.Select(2, settings.Port2);
         controlPorts.Changed += SaveControlPorts;
         keyboardCable.Excluded = controlPorts.UsesKey;
+        var chrome = new WindowChrome(this, monitor, () => controlPorts[1].Source is ControlPortSource.MousePaddles or ControlPortSource.Mouse1351
+            || controlPorts[2].Source is ControlPortSource.MousePaddles or ControlPortSource.Mouse1351);
 
         var menu = new ContextMenuStrip();
         controlPorts.AddMenuItems(menu.Items);
@@ -88,6 +80,7 @@ public class ComputerForm : Form
         menu.Items.Add(new ToolStripMenuItem("Remove cartridge", null, (_, _) => board.Enqueue(() => { board.CartridgeSocket.Remove(); board.Reset(); })));
         peripherals.AddTo(menu.Items);
         menu.Items.Add(video.CreateItem());
+        menu.Items.Add(chrome.CreateItem());
         menu.Items.Add(new ToolStripMenuItem("Reset", null, (_, _) => Reset()));
         monitor.ContextMenuStrip = menu;
 

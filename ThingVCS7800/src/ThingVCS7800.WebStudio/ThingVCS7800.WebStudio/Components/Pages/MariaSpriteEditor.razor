@@ -1,0 +1,143 @@
+@using ThingVCS7800.WebStudio.Graphics
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@* Layout copied from Thing64 SpriteEditor: toolbar, w-64 gallery/animations, drawing and previews. *@
+<div class="absolute inset-0 flex flex-col overflow-hidden @(Visible ? null : "invisible")">
+    <div class="flex flex-wrap items-center gap-2 border-b border-night-800 bg-night-950 px-3 py-2 text-xs text-night-200">
+        <span class="mr-2 font-mono text-chip-300">@File · sprites</span>
+        <button class="@(fill ? "border-night-600" : "border-chip-400 bg-night-700 text-white") rounded border px-2 py-1" @onclick="() => fill = false" title="Paint pixel by pixel">✎ Pencil</button>
+        <button class="@(fill ? "border-chip-400 bg-night-700 text-white" : "border-night-600") rounded border px-2 py-1" @onclick="() => fill = true" title="Fill the area of the same color">◩ Fill</button>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick='() => Transform("mirror")' @oncontextmenu='() => Transform("flip")' @oncontextmenu:preventDefault title="Mirror left and right; right-click flips top and bottom">⇋ Mirror</button>
+        <span class="flex items-center gap-0.5" title="Slide pixels with wrapping">
+            slide
+            <button class="rounded border border-night-600 px-1.5 py-1" @onclick='() => Transform("slide",-1,0)'>←</button>
+            <button class="rounded border border-night-600 px-1.5 py-1" @onclick='() => Transform("slide",1,0)'>→</button>
+            <button class="rounded border border-night-600 px-1.5 py-1" @onclick='() => Transform("slide",0,-1)'>↑</button>
+            <button class="rounded border border-night-600 px-1.5 py-1" @onclick='() => Transform("slide",0,1)'>↓</button>
+        </span>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick='() => Transform("clear")'>⌫ Clear</button>
+        <button class="rounded border border-night-600 px-2 py-1 disabled:opacity-40" disabled="@(undo.Count == 0)" @onclick="Undo">↶ Undo</button>
+        <span class="mx-1 h-5 border-l border-night-700"></span>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick="Copy">⧉ Copy</button>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick="Paste">📋 Paste</button>
+        <span class="mx-1 h-5 border-l border-night-700"></span>
+        <label class="flex items-center gap-1"><input type="checkbox" @bind="grid" /> grid</label>
+        <button class="rounded border border-night-600 px-2 py-1" @onclick="Load">⟳ Reload</button>
+        <span class="ml-auto text-night-300">@status</span>
+    </div>
+    @if(error is not null){<p class="m-3 rounded border border-red-800 bg-red-950/40 px-3 py-2 text-sm text-red-300">@error</p>}
+    @if(sheet is not null && Current is {} sprite)
+    {
+        <div class="flex min-h-0 flex-1">
+            <div class="w-64 shrink-0 overflow-y-auto border-r border-night-800 bg-night-950 p-2 text-xs">
+                <div class="mb-2 flex flex-wrap gap-1">
+                    <button class="tool border border-night-700" @onclick='() => StartNaming("new")'>＋ New</button>
+                    <button class="tool border border-night-700" @onclick='() => StartNaming("duplicate")'>⧉ Duplicate</button>
+                    <button class="tool border border-night-700" @onclick='() => StartNaming("rename")'>✎ Rename</button>
+                    <button class="tool border border-night-700" @onclick="DeleteSprite">🗑</button>
+                </div>
+                @if(naming is not null)
+                {
+                    <form class="mb-2" @onsubmit="ApplyNaming" @onsubmit:preventDefault>
+                        <label class="mb-1 block text-night-300">@naming</label>
+                        <input class="field w-full font-mono" @bind="name" @bind:event="oninput" />
+                        @if(naming == "new")
+                        {
+                            <label>bytes wide <input class="field w-12" type="number" min="1" max="31" @bind="newWidth" /></label>
+                            <label>lines <input class="field w-12" type="number" min="1" max="240" @bind="newHeight" /></label>
+                            <select class="field" @bind="newMode">@foreach(var mode in MariaModeCodec.Modes){<option value="@mode">@mode</option>}</select>
+                        }
+                        <button class="tool border border-night-700" type="submit">Apply</button>
+                        <button class="tool" type="button" @onclick="() => naming = null">Cancel</button>
+                    </form>
+                }
+                @for(int s=0;s<sheet.Sprites.Count;s++)
+                {
+                    int index=s;var item=sheet.Sprites[s];
+                    <button class="@(selected == index ? "bg-night-700 ring-1 ring-chip-400" : "hover:bg-night-800") mb-1 flex w-full items-center gap-2 rounded px-1.5 py-1 text-left" @onclick="() => selected = index">
+                        <img src="@sheet.Preview(index)" alt="" class="pixelated h-[42px] w-12 shrink-0 border border-night-700" />
+                        <span class="min-w-0"><span class="block truncate text-night-100">@item.Name</span><span class="text-night-400">@item.Mode · palette @item.Palette</span></span>
+                    </button>
+                }
+                <div class="mt-3 mb-1 flex items-center border-t border-night-800 pt-2">
+                    <span class="mr-auto text-[11px] font-semibold tracking-wider text-night-300 uppercase">Animations</span>
+                    <button class="tool border border-night-700" @onclick='() => StartNaming("animation")'>＋ Animation</button>
+                </div>
+                @for(int a=0;a<sheet.Animations.Count;a++)
+                {
+                    int number=a;var animation=sheet.Animations[a];
+                    <div class="mb-2 rounded border border-night-800 p-1.5">
+                        <div class="flex items-center gap-2">
+                            <img id="@($"anim-{id}-{a}")" src="@sheet.Preview(animation.Frames[0])" alt="" class="pixelated h-[42px] w-12 shrink-0 border border-night-700" />
+                            <span class="min-w-0 flex-1"><span class="block truncate text-night-100">@animation.Name</span><label class="text-night-400">every <input type="number" min="1" max="255" class="field w-12 px-1 py-0" value="@animation.Speed" @onchange="e => Speed(number,e)" />/50 s</label></span>
+                            <button class="tool" @onclick='() => StartNaming("rename-animation",number)'>✎</button>
+                            <button class="tool" @onclick="() => DeleteAnimation(number)">🗑</button>
+                        </div>
+                        <div class="mt-1 flex flex-wrap items-center gap-1">
+                            @for(int f=0;f<animation.Frames.Count;f++){int position=f;<img src="@sheet.Preview(animation.Frames[f])" alt="" title="Click to remove frame" class="pixelated h-[21px] w-6 cursor-pointer border border-night-700 hover:border-red-400" @onclick="() => RemoveFrame(number,position)" />}
+                            <button class="tool border border-night-700" @onclick="() => AddFrame(number)">＋ @sprite.Name</button>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="min-w-0 flex-1 overflow-auto p-4">
+                <div class="mb-3 flex flex-wrap items-center gap-2 text-xs text-night-200">
+                    <span class="mr-1">@sprite.Name — @sprite.Mode @sprite.DisplayWidth×@sprite.Height. Paint with:</span>
+                    @for(int c=0;c<MariaModeCodec.Codes(sprite.Mode);c++){int code=c;<button class="@(paintCode == code ? "ring-2 ring-chip-400" : "") flex items-center gap-1.5 rounded border border-night-600 px-2 py-1" @onclick="() => paintCode = code"><span class="h-4 w-4 rounded-sm border border-night-700" style="background: #@((ThingVCS.Maria.ApproximateArgb(CodeColor(code)) & 0xffffff).ToString("X6"))"></span>@(code)</button>}
+                    <span class="text-night-400">right button erases · colors approximate</span>
+                    <label>palette <input class="field w-12" type="number" min="0" max="7" value="@sprite.Palette" @onchange="PaletteChanged" /></label>
+                    @for(int c=0;c<4;c++){int color=c;<button class="h-5 w-5 rounded-sm border border-night-700" style="background: #@((ThingVCS.Maria.ApproximateArgb(Colors[c]) & 0xffffff).ToString("X6"))" title="Edit palette color @c (background shared)" @onclick="() => paletteColor = color"></button>}
+                    @if(paletteColor is int slot){<MariaPalettePicker Selected="Colors[slot]" OnSelect="SetPaletteColor" OnClose="() => paletteColor = null" />}
+                </div>
+                <div class="relative inline-block select-none" style="width: @(sprite.DisplayWidth * Zoom)px; height: @(sprite.Height * Zoom)px" @onmousedown="Down" @onmousemove="Move" @onmouseup="Up" @onmouseleave="Up" @oncontextmenu:preventDefault>
+                    <img src="@sheet.Preview(selected)" alt="" draggable="false" class="pixelated pointer-events-none absolute inset-0 h-full w-full" />
+                    @if(grid){<div class="pointer-events-none absolute inset-0" style="background-image: linear-gradient(to right, rgba(124,138,247,.3) 1px, transparent 1px), linear-gradient(to bottom, rgba(124,138,247,.3) 1px, transparent 1px); background-size: @(Zoom*MariaModeCodec.Scale(sprite.Mode))px @(Zoom)px"></div>}
+                </div>
+                <div class="mt-3 flex items-end gap-4 text-xs text-night-400"><figure><img src="@sheet.Preview(selected)" alt="" class="pixelated" style="width: @(sprite.DisplayWidth*2)px" /><figcaption>2x</figcaption></figure><figure><img src="@sheet.Preview(selected)" alt="" class="pixelated" style="width: @(sprite.DisplayWidth*4)px" /><figcaption>4x</figcaption></figure></div>
+            </div>
+        </div>
+    }
+</div>
+@code {
+    [Parameter] public Project Project {get;set;}=default!;
+    [Parameter] public string File {get;set;}="";
+    [Parameter] public bool Visible {get;set;}
+    [Parameter] public EventCallback<bool> OnDirty {get;set;}
+    public int Selected => selected;
+    const int Zoom=16;
+    readonly string id=Guid.NewGuid().ToString("N");
+    MariaSpriteSheet? sheet; MariaSprite? Current=>sheet?.Sprites[selected];
+    readonly Stack<string> undo=[];
+    int selected,paintCode=1,newWidth=2,newHeight=16,namingAnimation;
+    string newMode="160A",name="",status=""; string? naming,error;
+    bool fill,grid=true,painting;
+    int? paletteColor;
+    byte[] Colors => sheet!.Palette.Palettes is null ? sheet.Palette.Colors : sheet.Palette.Palettes[Current!.Palette];
+    byte CodeColor(int code){var s=Current!;byte data=MariaModeCodec.Encode(Enumerable.Repeat(code,MariaModeCodec.Width(s.Mode)*8).ToArray(),s.Mode)[0];return sheet!.Palette.ColorForIndex(MariaModeCodec.RegisterIndex(data,0,s.Palette,s.Mode));}
+    async Task SetPaletteColor(byte value){if(paletteColor is not int color)return;Remember();sheet!.Palette.EnablePalettes();sheet.Palette.ActivePalette=Current!.Palette;sheet.Palette.SetColor(color,value);paletteColor=null;await Changed();}
+    IJSObjectReference? module,behavior;
+    protected override void OnInitialized()=>Load();
+    public void Reload()=>Load();
+    void Load(){try{sheet=MariaSpriteSheet.Parse(Project.ReadText(File));selected=0;undo.Clear();error=null;}catch(Exception ex)when(ex is IOException or System.Text.Json.JsonException){error=ex.Message;sheet=null;}}
+    void Remember(){if(sheet is not null){if(undo.Count>=64)undo.Clear();undo.Push(sheet.Json());}}
+    async Task Changed(){status="Modified";await OnDirty.InvokeAsync(true);}
+    async Task Undo(){if(undo.TryPop(out var json)){sheet=MariaSpriteSheet.Parse(json);selected=Math.Min(selected,sheet.Sprites.Count-1);await Changed();}}
+    void StartNaming(string action,int animation=0){naming=action;namingAnimation=animation;name=action is "rename"?Current!.Name:action=="rename-animation"?sheet!.Animations[animation].Name:"";}
+    async Task ApplyNaming(){if(sheet is null)return;try{var copy=MariaSpriteSheet.Parse(sheet.Json());switch(naming){case "new":copy.Sprites.Add(new(){Name=name,Mode=newMode,WidthBytes=newWidth,Height=newHeight,Data=new byte[checked(newWidth*newHeight)]});break;case "duplicate":var s=copy.Sprites[selected];copy.Sprites.Add(new(){Name=name,Mode=s.Mode,WidthBytes=s.WidthBytes,Height=s.Height,Palette=s.Palette,Data=(byte[])s.Data.Clone()});break;case "rename":copy.Sprites[selected].Name=name;break;case "animation":copy.Animations.Add(new(){Name=name,Frames=[selected]});break;case "rename-animation":copy.Animations[namingAnimation].Name=name;break;}copy.Validate();Remember();sheet=copy;if(naming is "new" or "duplicate")selected=sheet.Sprites.Count-1;naming=null;error=null;await Changed();}catch(Exception ex)when(ex is IOException or ArgumentException or OverflowException){error=ex.Message;}}
+    async Task Transform(string operation,int dx=0,int dy=0){if(sheet is null)return;Remember();sheet.Transform(selected,operation,dx,dy);await Changed();}
+    async Task DeleteSprite(){if(sheet is null||sheet.Sprites.Count==1)return;Remember();sheet.Delete(selected);selected=Math.Min(selected,sheet.Sprites.Count-1);await Changed();}
+    async Task DeleteAnimation(int index){Remember();sheet!.Animations.RemoveAt(index);await Changed();}
+    async Task AddFrame(int index){if(sheet!.Animations[index].Frames.Count>=256)return;Remember();sheet.Animations[index].Frames.Add(selected);await Changed();}
+    async Task RemoveFrame(int index,int frame){if(sheet!.Animations[index].Frames.Count==1)return;Remember();sheet.Animations[index].Frames.RemoveAt(frame);await Changed();}
+    async Task Speed(int index,ChangeEventArgs e){if(!int.TryParse(e.Value?.ToString(),out int value)||value is <1 or >255){error="Speed must be 1–255";return;}Remember();sheet!.Animations[index].Speed=value;await Changed();}
+    async Task PaletteChanged(ChangeEventArgs e){if(!int.TryParse(e.Value?.ToString(),out int value)||value is <0 or >7)return;Remember();sheet!.Palette.EnablePalettes();Current!.Palette=value;await Changed();}
+    async Task Down(MouseEventArgs e){if(sheet is null)return;Remember();painting=true;await Paint(e);}
+    async Task Move(MouseEventArgs e){if(painting&&!fill&&e.Buttons!=0)await Paint(e);}
+    void Up()=>painting=false;
+    async Task Paint(MouseEventArgs e){if(sheet is null||Current is not {} s)return;int x=(int)(e.OffsetX/(Zoom*MariaModeCodec.Scale(s.Mode))),y=(int)(e.OffsetY/Zoom);if(x<0||x>=s.PixelWidth||y<0||y>=s.Height)return;int code=e.Button==2||(e.Buttons&2)!=0?0:Math.Min(paintCode,MariaModeCodec.Codes(s.Mode)-1);sheet.Paint(selected,x,y,code,fill);await Changed();}
+    protected override async Task OnAfterRenderAsync(bool first){if(first){module=await JS.InvokeAsync<IJSObjectReference>("import","./js/sprite-editor.js");behavior=await module.InvokeAsync<IJSObjectReference>("create");}if(behavior is not null&&sheet is not null)await behavior.InvokeVoidAsync("animate",(object)sheet.Animations.Select((a,i)=>new{id=$"anim-{id}-{i}",speed=a.Speed,images=a.Frames.Select(sheet.Preview).ToArray()}).ToArray());}
+    async Task Copy(){if(behavior is not null&&sheet is not null)try{await behavior.InvokeVoidAsync("copy",sheet.Preview(selected));status="Copied PNG";}catch(JSException ex){error=ex.Message;}}
+    async Task Paste(){if(behavior is null||sheet is null)return;try{byte[] bytes=await behavior.InvokeAsync<byte[]>("paste");Remember();MariaSpriteImages.Paste(sheet,selected,Png.Read(bytes));await Changed();}catch(Exception ex)when(ex is IOException or JSException){error=ex.Message;}}
+    public async Task Save(){if(sheet is null)return;sheet.Validate();string stem=File[..^".sprites.maria.json".Length];var layouts=sheet.Sprites.Select((_,i)=>MariaDisplayLayout.Generate(sheet.TileSet(i))).ToArray();Project.WriteText(File,sheet.Json());for(int i=0;i<layouts.Length;i++){System.IO.File.WriteAllBytes(Project.FullPath($"{stem}.{i}.dll.bin"),layouts[i].Dll.Bytes);System.IO.File.WriteAllBytes(Project.FullPath($"{stem}.{i}.dl.bin"),layouts[i].Lists.Bytes);System.IO.File.WriteAllBytes(Project.FullPath($"{stem}.{i}.dma.bin"),layouts[i].Graphics.Bytes);Project.WriteText($"{stem}.{i}.display.json",System.Text.Json.JsonSerializer.Serialize(layouts[i]));}Project.WriteText(stem+".inc",MariaSpriteImages.Assembly(sheet));status="Saved sprites, animation metadata and per-frame DMA layouts";await OnDirty.InvokeAsync(false);}
+    public async ValueTask DisposeAsync(){try{if(behavior is not null){await behavior.InvokeVoidAsync("dispose");await behavior.DisposeAsync();}if(module is not null)await module.DisposeAsync();}catch(JSDisconnectedException){}}
+}

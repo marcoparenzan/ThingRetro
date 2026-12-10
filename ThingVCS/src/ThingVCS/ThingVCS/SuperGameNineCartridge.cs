@@ -1,10 +1,12 @@
 namespace ThingVCS;
 
 /// <summary>144 KiB SuperGame board: extra first bank and eight switchable banks.</summary>
-public sealed class SuperGameNineCartridge : ICartridgePinout
+public sealed class SuperGameNineCartridge : ICartridgePinout, ICartridgeInspection
 {
     readonly byte[] rom;
     public int SelectedBank { get; private set; }
+    int? ICartridgeInspection.SelectedBank => SelectedBank;
+    public byte? Inspect(ushort address) => address >= 0x4000 ? Read(address) : null;
     public SuperGameNineCartridge(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length != 147456) throw new ArgumentException("Expected nine 16 KiB banks.", nameof(bytes));

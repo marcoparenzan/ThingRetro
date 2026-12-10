@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["target", "source", "output"],
+  "properties": {
+    "$schema": {"type":"string"},
+    "target": {"enum":["Atari7800"]},
+    "source": {"type":"string","minLength":1},
+    "editor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceExtensions": {"type":"array","minItems":1,"maxItems":16,"uniqueItems":true,"items":{"type":"string","pattern":"^\\.[A-Za-z][A-Za-z0-9]{0,15}$"},"default":[".asm",".s",".a65"],"description":"Replaces the assembly source extensions; compared case-insensitively. BASIC files retain their existing text-editor handling."},
+        "startupFile": {"type":"string","minLength":1,"description":"Existing project-relative text/source file to open when the project loads; does not override the build source."}
+      }
+    },
+    "output": {"type":"string","minLength":1},
+    "romSize": {"enum":[16384,32768,65536,131072]},
+    "mapper": {"enum":["Linear","SuperGame","SuperGameRam"]},
+    "pokeyAddress": {"type":"integer","enum":[0,16384],"default":0,"description":"Optional POKEY at $4000 (16384), A78 flags $0001 Linear 16/32 KiB or $0003 SuperGame 64/128 KiB. 0 or omitted disables it. Not compatible with SuperGameRam; $0450/$0800 and other expansions are unsupported."},
+    "banks": {"type":"array","minItems":4,"maxItems":8,"items":{"type":"string","minLength":1}},
+    "sections": {"type":"array","maxItems":32,"items":{"type":"object","required":["name","file","bank"],"properties":{"name":{"type":"string","minLength":1},"file":{"type":"string","minLength":1},"bank":{"type":"integer","minimum":0,"maximum":7},"address":{"type":"integer","minimum":32768,"maximum":65535},"alignment":{"type":"integer","minimum":1,"maximum":16384}}}},
+    "codeSections": {"type":"array","maxItems":16,"items":{"type":"object","required":["name","source"],"properties":{"name":{"type":"string","minLength":1},"source":{"type":"string","minLength":1},"bank":{"type":"integer","minimum":0,"maximum":7},"alignment":{"type":"integer","minimum":1,"maximum":16384}}}},
+    "graphics": {"type":"array","maxItems":8,"items":{"type":"object","required":["name","asset"],"properties":{"name":{"type":"string","minLength":1},"asset":{"type":"string","minLength":1},"placement":{"type":"object"}}}}
+  }
+}

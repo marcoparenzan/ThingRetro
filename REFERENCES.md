@@ -5,23 +5,23 @@
 Dalla radice del repository, in PowerShell:
 
 ```powershell
-./ops/download-reference-docs.ps1
+./ThingVCS7800/tools/Download-Reference.ps1
 ```
 
-Lo script scarica i file integrali in `ops/references/` e genera `manifest.json` con URL, data UTC e SHA256. Il primo download è stato eseguito con successo dall'assistente tramite l'utility .NET `src/ReferenceDownloader/ReferenceDownloader`; tutti e quattro i file e il manifest sono presenti. Per ripetere il download si può usare anche `dotnet run --project src/ReferenceDownloader/ReferenceDownloader -- ops/references` dalla radice del repository. I download usano branch mobili: il manifest identifica il contenuto scaricato, ma esecuzioni successive possono ottenere revisioni diverse. Un errore HTTP interrompe lo script senza dichiarare il download completato.
+Lo script scarica i file integrali in `ThingVCS7800/docs/reference/` e genera `manifest.json` con URL, data UTC e SHA256. Il primo download è stato eseguito con una utility .NET (`src/ReferenceDownloader`), poi rimossa e recuperabile dalla storia git. I download usano branch mobili: il manifest identifica il contenuto scaricato, ma esecuzioni successive possono ottenere revisioni diverse. Un errore HTTP interrompe lo script senza dichiarare il download completato.
 
 ## Aggiornamento MARIA/SALLY e DLI
 
-L'utility .NET scarica ora anche il driver completo Atari 7800, il catalogo software e la logica delle cartucce, oltre ai loader, MARIA e licenza: sette file, con URL/data/hash nel manifest. Usare `dotnet run --project src/ReferenceDownloader/ReferenceDownloader -- ops/references` per la raccolta aggiornata; lo script PowerShell storico può contenere un elenco più ristretto.
+L'utility .NET scaricava anche il driver completo Atari 7800, il catalogo software e la logica delle cartucce, oltre ai loader, MARIA e licenza: sette file, con URL/data/hash nel manifest. L'utility è stata rimossa: `manifest.json` riporta l'URL di ogni file, mentre `Download-Reference.ps1` ne scarica un elenco più ristretto.
 
-- Driver MAME: https://raw.githubusercontent.com/mamedev/mame/master/src/mame/atari/a7800.cpp — copia integrale `ops/references/mame-a7800-driver.cpp`. Consultato per callback HALT/DLI e note sul clock TIA/RIOT.
+- Driver MAME: https://raw.githubusercontent.com/mamedev/mame/master/src/mame/atari/a7800.cpp — copia integrale `ThingVCS7800/docs/reference/mame-a7800-driver.cpp`. Consultato per callback HALT/DLI e note sul clock TIA/RIOT.
 - MARIA MAME: https://raw.githubusercontent.com/mamedev/mame/master/src/mame/atari/maria.cpp — consultato nuovamente per startup DMA, DLL e overhead DLI.
 - Il driver usa `pulse_input_line(INPUT_LINE_NMI, attotime::zero)`: è un evento del simulatore, non una misura della durata elettrica di NMI. Il riferimento MARIA conteggia 17 clock di overhead DLI. Questi sorgenti non certificano la precisione delle nostre fasi PHI1/PHI2 o del nostro impulso provvisorio di otto clock.
 - Nessuna diagnostica esterna dedicata al timing DLI eseguita in questo incremento; i nuovi test sono sintetici.
 
 ## Secondo riferimento: ProSystem/libretro
 
-Archiviate integralmente `prosystem-maria.c`, `prosystem-sally.c` e `prosystem-license.txt` in `ops/references`, con URL/data/SHA256 nel manifest. L'utility .NET scarica ora dieci file. Materiale GPL-2.0-or-later separato e non compilato nel progetto; nessun codice ProSystem copiato nel core.
+Archiviate integralmente `prosystem-maria.c`, `prosystem-sally.c` e `prosystem-license.txt` in `ThingVCS7800/docs/reference`, con URL/data/SHA256 nel manifest. L'utility .NET scaricava dieci file. Materiale GPL-2.0-or-later separato e non compilato nel progetto; nessun codice ProSystem copiato nel core.
 
 - https://raw.githubusercontent.com/libretro/prosystem-libretro/master/core/Maria.c
 - https://raw.githubusercontent.com/libretro/prosystem-libretro/master/core/Sally.c
@@ -48,15 +48,15 @@ La conversazione precedente cita MAME per il formato delle display list MARIA; i
 
 Consultati e scaricati integralmente con l'utility .NET (ora 13 file):
 
-- ProSystem `core/Tia.c`: `ops/references/prosystem-tia.c`, modello funzionale legacy di toni/gating/polinomi; conserva le intestazioni GPL e LGPL TiaSound.
-- Stella `src/emucore/tia/AudioChannel.cxx`: `ops/references/stella-audio-channel.cxx`, modello a due fasi consultato per comprendere i limiti del modello funzionale.
-- Licenza Stella: `ops/references/stella-license.txt`.
+- ProSystem `core/Tia.c`: `ThingVCS7800/docs/reference/prosystem-tia.c`, modello funzionale legacy di toni/gating/polinomi; conserva le intestazioni GPL e LGPL TiaSound.
+- Stella `src/emucore/tia/AudioChannel.cxx`: `ThingVCS7800/docs/reference/stella-audio-channel.cxx`, modello a due fasi consultato per comprendere i limiti del modello funzionale.
+- Licenza Stella: `ThingVCS7800/docs/reference/stella-license.txt`.
 
 URL/data/hash nel manifest. Nessuna tabella polinomiale o traduzione del codice a due fasi incorporata nel core; l'implementazione funzionale usa contatori e LFSR propri. Questi riferimenti non costituiscono validazione dell'audio su hardware. Polinomi e fase iniziale restano approssimati.
 
 ## POKEY esteso
 
-Consultato `https://raw.githubusercontent.com/libretro/prosystem-libretro/master/core/Pokey.c` e aggiunto al downloader come `ops/references/prosystem-pokey.c` (14 fonti totali). Le definizioni AUDCTL/AUDC e i periodi fast/concatenati guidano il modello funzionale. Conservate le intestazioni originali GPL/LGPL. Tabelle non copiate: generatori polinomiali calcolati nel core. Il riferimento audio non valida IRQ/STIMER, seriale o il clock della nostra cartuccia; questi limiti restano espliciti. Il generatore TIA a due fasi Stella resta un riferimento, non è stato tradotto integralmente nel core.
+Consultato `https://raw.githubusercontent.com/libretro/prosystem-libretro/master/core/Pokey.c` e aggiunto al downloader come `ThingVCS7800/docs/reference/prosystem-pokey.c` (14 fonti totali). Le definizioni AUDCTL/AUDC e i periodi fast/concatenati guidano il modello funzionale. Conservate le intestazioni originali GPL/LGPL. Tabelle non copiate: generatori polinomiali calcolati nel core. Il riferimento audio non valida IRQ/STIMER, seriale o il clock della nostra cartuccia; questi limiti restano espliciti. Il generatore TIA a due fasi Stella resta un riferimento, non è stato tradotto integralmente nel core.
 
 ## POKEY periferiche / timer
 

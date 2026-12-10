@@ -3,6 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../ThingVCS7800.A7800/ThingVCS7800.A7800/ThingVCS7800.A7800.csproj" />
     <ProjectReference Include="../../../ThingRetroEmu/src/ThingRetroEmu.WinForms/ThingRetroEmu.WinForms.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-rc.3.26522.148" />
   </ItemGroup>
 </Project>

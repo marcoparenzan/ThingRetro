@@ -12,6 +12,40 @@ public sealed class ProjectStore(IConfiguration configuration)
         ? folder
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Thing64", "Projects"));
 
+    Dictionary<string, string> Registrations()
+    {
+        string file = Path.Combine(Root, ".external-projects.json");
+        return File.Exists(file) ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))! : new();
+    }
+
+    // Trusted local server folder: files stay in place, and no build is started.
+    public Project ImportFolder(string name, string folder, string? source)
+    {
+        name = Project.ValidName(name);
+        folder = Path.GetFullPath(folder);
+        if (!Directory.Exists(folder)) throw new DirectoryNotFoundException("Project folder does not exist");
+        var entries = Registrations();
+        if (entries.ContainsKey(name) || Directory.Exists(Path.Combine(Root, name))) throw new IOException("Project name already exists");
+        var project = new Project(name, folder);
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            source = project.RelativePath(project.FullPath(source));
+            if (!File.Exists(project.FullPath(source))) throw new IOException("Source file does not exist");
+            if (!EditorSettings.Default.IsBuildSource(source)) throw new ArgumentException("Choose an assembly or BASIC source");
+            string manifest = project.FullPath(Project.ManifestName);
+            if (File.Exists(manifest)) throw new IOException("Manifest already exists: leave Source empty to preserve it");
+            using var stream = new FileStream(manifest, FileMode.CreateNew, FileAccess.Write);
+            System.Text.Json.JsonSerializer.Serialize(stream, new { outputs = new[] { new { file = "game.prg", source } }, editor = new { startupFile = source } });
+        }
+        Directory.CreateDirectory(Root);
+        entries.Add(name, folder);
+        string registry = Path.Combine(Root, ".external-projects.json");
+        string temporary = registry + ".tmp";
+        File.WriteAllText(temporary, System.Text.Json.JsonSerializer.Serialize(entries));
+        File.Move(temporary, registry, true);
+        return project;
+    }
+
     // Most recently changed first
     public IReadOnlyList<ProjectSummary> List()
     {
@@ -19,6 +53,7 @@ public sealed class ProjectStore(IConfiguration configuration)
         return new DirectoryInfo(Root).EnumerateDirectories()
             .Where(d => !d.Name.StartsWith('.'))
             .Select(d => new ProjectSummary(d.Name, LastChange(d), File.Exists(Path.Combine(d.FullName, Project.ManifestName))))
+            .Concat(Registrations().Where(p => Directory.Exists(p.Value)).Select(p => new ProjectSummary(p.Key, LastChange(new DirectoryInfo(p.Value)), File.Exists(Path.Combine(p.Value, Project.ManifestName)))))
             .OrderByDescending(p => p.Changed)
             .ToList();
     }
@@ -28,7 +63,8 @@ public sealed class ProjectStore(IConfiguration configuration)
 
     public Project Open(string name)
     {
-        string folder = Path.Combine(Root, Project.ValidName(name));
+        name = Project.ValidName(name);
+        string folder = Registrations().GetValueOrDefault(name) ?? Path.Combine(Root, name);
         if (!Directory.Exists(folder)) throw new DirectoryNotFoundException($"There is no project {name}");
         return new Project(name, folder);
     }
@@ -61,7 +97,10 @@ public sealed class Project(string name, string folder)
 {
     public const string ManifestName = "thing64.json";
     public const string StructureName = "_structure.md";   // the map of the project, for the user and for RalfAI
-    static readonly string[] SourceExtensions = [".asm", ".bas"];
+    public EditorSettings Editor => File.Exists(Path.Combine(Folder, ManifestName))
+        ? BuildManifest.Load(Path.Combine(Folder, ManifestName)).Editor : EditorSettings.Default;
+
+    public string? StartupFile => Editor.StartupFile ?? (File.Exists(FullPath("main.asm")) ? "main.asm" : null);
 
     public string Name { get; } = name;
     public string Folder { get; } = Path.GetFullPath(folder);
@@ -105,7 +144,7 @@ public sealed class Project(string name, string folder)
     {
         string full = FullPath(Path.Combine(inFolder, ValidName(fileName)));
         if (File.Exists(full) || Directory.Exists(full)) throw new IOException($"{fileName} already exists");
-        File.WriteAllText(full, Path.GetExtension(full).Equals(".asm", StringComparison.OrdinalIgnoreCase) ? Templates.EmptyAsm(fileName) : "");
+        File.WriteAllText(full, Editor.IsSource(full) && !Path.GetExtension(full).Equals(".bas", StringComparison.OrdinalIgnoreCase) ? Templates.EmptyAsm(fileName) : "");
         return RelativePath(full);
     }
 
@@ -158,8 +197,8 @@ public sealed class Project(string name, string folder)
                 return new BuildReport(true, messages, RelativePath(manifest.PathOf(manifest.Outputs[0].File)));
             }
 
-            if (activeFile is null || !SourceExtensions.Contains(Path.GetExtension(activeFile).ToLowerInvariant()))
-                throw new InvalidDataException($"Open a .asm or .bas file to build it, or add a {ManifestName} to the project");
+            if (activeFile is null || !Editor.IsBuildSource(activeFile))
+                throw new InvalidDataException($"Open a recognized assembly or .bas file to build it, or add a {ManifestName} to the project");
             string prg = Path.ChangeExtension(activeFile, ".prg");
             bool built = BuildOne(prg, [activeFile], () => ProgramBuilder.Build(FullPath(activeFile)), messages);
             return new BuildReport(built, messages, built ? prg : null);

@@ -39,6 +39,12 @@ public sealed class WebSession : IDisposable
         case "ArrowLeft":joystick.Left=down;break;case "ArrowRight":joystick.Right=down;break;
         case "ControlLeft":case "ControlRight":joystick.Fire=down;break;case "ShiftLeft":case "ShiftRight":joystick.Fire2=down;break; }
     }
+    public byte?[] SnapshotRam()
+    {
+        var snapshot = new byte?[65536];
+        for (int address = 0; address < snapshot.Length; address++) snapshot[address] = Computer.Board.InspectRam((ushort)address);
+        return snapshot;
+    }
     public void Release()=>joystick.ReleaseAll();
     public void Dispose() { cable.Dispose(); monitor.Dispose(); Release(); }
 }

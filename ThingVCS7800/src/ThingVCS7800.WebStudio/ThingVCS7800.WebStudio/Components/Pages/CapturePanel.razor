@@ -1,0 +1,62 @@
+@* Panel and preview geometry copied from Thing64 CapturePanel; Atari captures are PNG files, not C64 charset files. *@
+<aside class="@(Visible ? "flex" : "hidden") w-[27rem] shrink-0 flex-col overflow-hidden rounded-lg border border-night-700 bg-night-950 text-xs text-night-200">
+    <div class="flex shrink-0 items-center gap-2 border-b border-night-800 px-3 py-2">
+        <span class="text-sm font-semibold text-white">Captures</span>
+        <span class="text-night-400">@captures.Count screens</span>
+        <button class="tool ml-auto border border-night-700" @onclick="OnCapture" disabled="Busy" title="Capture the displayed Atari monitor">📷 Capture</button>
+        <button class="tool border border-night-700 disabled:opacity-40" disabled="@(captures.Count == 0)" @onclick="Clear" title="Clear this list; saved PNG files stay in the project">Clear</button>
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto p-3">
+        <p class="mb-3 text-night-400">Snapshot-derived graphics: open Memory, take Snapshot, then Export snapshot MARIA. Separate from lossy PNG conversion.</p>
+        @if (SnapshotFiles.Count > 0)
+        {
+            <section class="mb-3 rounded border border-night-700 p-2">
+                <h3 class="font-semibold">Latest snapshot MARIA export</h3>
+                @foreach (var path in SnapshotFiles)
+                {
+                    <button class="block max-w-full truncate text-left text-chip-300" @onclick="() => OnOpen.InvokeAsync(path)" title="@path">@System.IO.Path.GetFileName(path)</button>
+                }
+                <pre class="mt-2 whitespace-pre-wrap text-night-300">@SnapshotReport</pre>
+            </section>
+        }
+        <div class="mb-1 flex items-center gap-2">
+            <span class="text-[11px] font-semibold tracking-wider text-night-300 uppercase">Screens</span>
+        </div>
+        @if (captures.Count == 0)
+        {
+            <p class="mb-3 text-night-400">Run the program and press Capture. PNG files are saved in the project's captures folder; no character or tile data is inferred.</p>
+        }
+        @foreach (var screen in captures)
+        {
+            <div @key="screen.RelativePath" class="mb-2 flex gap-2 rounded border border-night-800 p-1.5">
+                <img src="@screen.DataUrl" alt="@screen.Name" class="pixelated h-[75px] w-[120px] shrink-0 border border-night-700" />
+                <div class="flex min-w-0 flex-1 flex-col gap-1">
+                    <button class="truncate text-left font-mono text-chip-300 hover:underline" @onclick="() => OnOpen.InvokeAsync(screen.RelativePath)" title="Open the saved PNG">@screen.Name</button>
+                    <span class="text-night-400">@screen.Width × @screen.Height · PNG saved</span>
+                    <div class="flex gap-2">
+                        <button class="tool self-start border border-night-700" @onclick="() => captures.Remove(screen)" title="Remove from this list; the saved file stays">✕ Remove</button>
+                        <button class="tool self-start border border-night-700" disabled="Busy" @onclick="() => OnMakeGraphics.InvokeAsync(screen.RelativePath)" title="Convert saved PNG to a new MARIA asset; mode selection and lossy confirmation required">▦ MARIA asset</button>
+                        <a class="tool border border-night-700" href="@screen.DataUrl" download="@screen.Name" title="Download PNG">⭳</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</aside>
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnCapture { get; set; }
+    [Parameter] public EventCallback<string> OnOpen { get; set; }
+    [Parameter] public EventCallback<string> OnMakeGraphics { get; set; }
+    [Parameter] public IReadOnlyList<string> SnapshotFiles { get; set; } = [];
+    [Parameter] public string SnapshotReport { get; set; } = "";
+    readonly List<ScreenCapture> captures = [];
+    public void Add(ScreenCapture capture)
+    {
+        if (captures.Count >= 64) captures.RemoveAt(0);
+        captures.Add(capture);
+        StateHasChanged();
+    }
+    void Clear() => captures.Clear();
+}

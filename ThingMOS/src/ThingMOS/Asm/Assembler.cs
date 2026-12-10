@@ -106,6 +106,8 @@ public static partial class Assembler
     // Result: the bytes from the lowest to the highest address written, and the symbol table (global symbols)
     public sealed record Result(ushort Origin, byte[] Bytes, IReadOnlyDictionary<string, int> Symbols)
     {
+        // True for emitted bytes; false for gaps filled by initmem.
+        public bool[] WrittenBytes { get; init; } = [];
         // .prg file: load address followed by the bytes
         public byte[] Prg => [(byte)Origin, (byte)(Origin >> 8), .. Bytes];
     }

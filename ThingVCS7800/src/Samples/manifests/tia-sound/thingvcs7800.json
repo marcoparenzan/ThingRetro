@@ -1,0 +1,7 @@
+{
+  "target": "Atari7800",
+  "source": "tia-sound.asm",
+  "output": "game.a78",
+  "mapper": "Linear",
+  "romSize": 16384
+}

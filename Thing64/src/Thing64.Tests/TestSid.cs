@@ -337,7 +337,7 @@ public sealed class SidTests
         Assert.AreEqual(9 * 441, count);   // only complete 10 ms blocks arrive
         Assert.AreEqual(count, speaker.Samples.Count);
         Assert.IsFalse(board.AudioOut.IsConnected);
-        Assert.ThrowsException<InvalidOperationException>(() =>
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
         {
             _ = new AudioCable(board.AudioOut, new Recorder());
             _ = new AudioCable(board.AudioOut, new Recorder());

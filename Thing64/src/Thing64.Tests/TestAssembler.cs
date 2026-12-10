@@ -249,7 +249,7 @@ public sealed class AssemblerTests
             var result = Assembler.Assemble("* = $1000\n lda table\n !source \"lib/data.asm\"\n", "main.asm", folder);
             CollectionAssert.AreEqual(new byte[] { 0xAD, 0x03, 0x10, 1, 2, 8, 7 }, result.Bytes);
 
-            var error = Assert.ThrowsException<AssemblerException>(() =>
+            var error = Assert.ThrowsExactly<AssemblerException>(() =>
                 Assembler.Assemble("* = $1000\n!src \"lib/broken.asm\"\n", "main.asm", folder));
             Assert.AreEqual("broken.asm", error.SourceName);
             Assert.AreEqual(2, error.Line);
@@ -290,18 +290,18 @@ public sealed class AssemblerTests
     [TestMethod]
     public void Errors_ShouldNameTheLine()
     {
-        var undefined = Assert.ThrowsException<AssemblerException>(() => Bytes("* = $1000\nNOP\nJMP nowhere"));
+        var undefined = Assert.ThrowsExactly<AssemblerException>(() => Bytes("* = $1000\nNOP\nJMP nowhere"));
         StringAssert.Contains(undefined.Message, "line 3");
         StringAssert.Contains(undefined.Message, "nowhere");
 
-        var far = Assert.ThrowsException<AssemblerException>(() => Bytes("* = $1000\nBNE target\n.fill 200, 0\ntarget: RTS"));
+        var far = Assert.ThrowsExactly<AssemblerException>(() => Bytes("* = $1000\nBNE target\n.fill 200, 0\ntarget: RTS"));
         StringAssert.Contains(far.Message, "branch out of range");
 
-        var structured = Assert.ThrowsException<AssemblerException>(() => Bytes("* = $1000\n\n  LDA #$100"));
+        var structured = Assert.ThrowsExactly<AssemblerException>(() => Bytes("* = $1000\n\n  LDA #$100"));
         Assert.AreEqual(3, structured.Line);
         Assert.AreEqual("value does not fit in a byte: $100", structured.Reason);
 
-        Assert.ThrowsException<AssemblerException>(() => Bytes("* = $1000\nSTX $1234,X"));  // no such mode
-        Assert.ThrowsException<AssemblerException>(() => Bytes("NOP"));                     // missing origin
+        Assert.ThrowsExactly<AssemblerException>(() => Bytes("* = $1000\nSTX $1234,X"));  // no such mode
+        Assert.ThrowsExactly<AssemblerException>(() => Bytes("NOP"));                     // missing origin
     }
 }

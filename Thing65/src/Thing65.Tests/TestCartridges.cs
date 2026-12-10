@@ -78,12 +78,12 @@ public sealed class CartridgeTests
     [TestMethod]
     public void Load_ShouldRejectInvalidFiles()
     {
-        Assert.ThrowsException<InvalidDataException>(() => CrtFile.Load(new byte[100]));
-        Assert.ThrowsException<InvalidDataException>(() => CrtFile.Load(Crt(CrtFile.TYPE_NORMAL, false, true)));
-        Assert.ThrowsException<NotSupportedException>(() => CrtFile.Load(Crt(1, false, true, new ChipData(0, 0x8000, Rom(0)))));
+        Assert.ThrowsExactly<InvalidDataException>(() => CrtFile.Load(new byte[100]));
+        Assert.ThrowsExactly<InvalidDataException>(() => CrtFile.Load(Crt(CrtFile.TYPE_NORMAL, false, true)));
+        Assert.ThrowsExactly<NotSupportedException>(() => CrtFile.Load(Crt(1, false, true, new ChipData(0, 0x8000, Rom(0)))));
 
         var truncated = Crt(CrtFile.TYPE_NORMAL, false, true, new ChipData(0, 0x8000, Rom(0)));
-        Assert.ThrowsException<InvalidDataException>(() => CrtFile.Load(truncated[..^100]));
+        Assert.ThrowsExactly<InvalidDataException>(() => CrtFile.Load(truncated[..^100]));
     }
 
     #endregion

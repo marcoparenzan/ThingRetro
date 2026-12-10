@@ -136,7 +136,7 @@ window.thing65Studio = (() => {
 
     function languageOf(path) {
         const extension = path.slice(path.lastIndexOf('.')).toLowerCase();
-        return ['.asm', '.a', '.s', '.inc'].includes(extension) ? 'asm6502'
+        return ['.asm', '.a', '.s', '.a65', '.inc'].includes(extension) ? 'asm6502'
             : extension === '.json' ? 'json'
             : extension === '.md' ? 'markdown'
             : 'plaintext';
@@ -166,9 +166,9 @@ window.thing65Studio = (() => {
             });
         },
 
-        open(path, text) {
+        open(path, text, language) {
             if (models.has(path)) return;
-            const model = monaco.editor.createModel(text, languageOf(path), monaco.Uri.parse('file:///' + encodeURI(path)));
+            const model = monaco.editor.createModel(text, language ?? languageOf(path), monaco.Uri.parse('file:///' + encodeURI(path)));
             const entry = { model, saved: model.getAlternativeVersionId(), dirty: false, reloading: false };
             model.onDidChangeContent(() => {
                 if (entry.reloading) return;

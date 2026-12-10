@@ -33,6 +33,8 @@ public sealed partial class Maria : IMariaPinout
         Reset();
     }
     public ReadOnlyMemory<byte> Framebuffer => pixels;
+    /// <summary>Detached copy of the register latches, not reads from the MARIA bus.</summary>
+    public byte[] InspectRegisters() => registers.ToArray();
     public int Dot { get; private set; }
     public int Scanline { get; private set; }
     public long Frames { get; private set; }
@@ -103,10 +105,23 @@ public sealed partial class Maria : IMariaPinout
         int b = (int)Math.Clamp((y - 1.106 * i + 1.703 * q) * 255, 0, 255);
         return unchecked((int)0xff000000) | (r << 16) | (g << 8) | b;
     }
+    static readonly int[] colorPalette = CreatePalette(false);
+    static readonly int[] monochromePalette = CreatePalette(true);
+
+    static int[] CreatePalette(bool monochrome)
+    {
+        var palette = new int[256];
+        for (int index = 0; index < palette.Length; index++)
+            palette[index] = ApproximateArgb((byte)index, monochrome);
+        return palette;
+    }
+
     public unsafe void Render(byte* destination)
     {
         var target = new Span<int>(destination, pixels.Length);
+        // The approximation is unchanged; evaluate it once per color, not once per pixel.
+        var palette = (Control & 0x80) != 0 ? monochromePalette : colorPalette;
         for (int index = 0; index < pixels.Length; index++)
-            target[index] = ApproximateArgb(pixels[index], (Control & 0x80) != 0);
+            target[index] = palette[pixels[index]];
     }
 }

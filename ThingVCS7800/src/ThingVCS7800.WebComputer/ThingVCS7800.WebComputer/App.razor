@@ -1,0 +1,143 @@
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@* Copied from Thing64 App: header, canvas, control row and hint; Atari has no drives, tape or printer. *@
+<main class="@(embedded ? "embedded" : null)">
+    @if (!embedded)
+    {
+        <header>
+            <h1><img src="img/thingvcs7800-logo.svg" alt="ThingVCS7800" /></h1>
+            <span class="status">@status</span>
+        </header>
+    }
+    <canvas id="screen" width="320" height="242" tabindex="0"></canvas>
+    <nav>
+        <label class="button">
+            Load cartridge
+            <InputFile OnChange="LoadCartridge" accept=".a78,.bin,.rom" />
+        </label>
+        <button @onclick="Reset">Reset</button>
+        <button id="sound">Sound: on</button>
+        @for (int port = 1; port <= 2; port++)
+        {
+            int selectedPort = port;
+            <label>
+                Joystick @port
+                <select id="joystick-@port" @onchange='e => ConfigureJoystick(selectedPort, e.Value?.ToString() ?? "none")'>
+                    <option value="arrows">arrows + Ctrl / Shift</option>
+                    <option value="keypad">numeric keypad</option>
+                    <option value="none">none</option>
+                    <option value="gamepad0">gamepad 1</option>
+                    <option value="gamepad1">gamepad 2</option>
+                    <option value="gamepad2">gamepad 3</option>
+                    <option value="gamepad3">gamepad 4</option>
+                </select>
+            </label>
+        }
+        <button @onclick="TogglePause">@(paused ? "Resume" : "Pause emulation")</button>
+        <button @onpointerdown='() => Contact("pause", true)' @onpointerup='() => Contact("pause", false)' @onpointerleave='() => Contact("pause", false)'>Console Pause</button>
+        <button @onpointerdown='() => Contact("select", true)' @onpointerup='() => Contact("select", false)' @onpointerleave='() => Contact("select", false)'>Select</button>
+        <button @onpointerdown='() => Contact("reset", true)' @onpointerup='() => Contact("reset", false)' @onpointerleave='() => Contact("reset", false)'>Console Reset</button>
+        <label>Left difficulty <select @onchange='e => Contact("leftDifficultyA", e.Value?.ToString() == "A")'><option>B</option><option>A</option></select></label>
+        <label>Right difficulty <select @onchange='e => Contact("rightDifficultyA", e.Value?.ToString() == "A")'><option>B</option><option>A</option></select></label>
+        <label>TV <select @onchange="ChangeTv"><option value="0">Auto</option><option value="1">NTSC</option><option value="2">PAL</option></select></label>
+        <span class="speed" id="speed"></span>
+    </nav>
+    <p class="hint" hidden="@embedded">
+        Load a local Atari 7800 cartridge or drop it on the screen. No BIOS or games are included.
+        Click the screen for controls and sound. Arrows use Ctrl / Shift for fire 1 / 2;
+        keypad uses 8 2 4 6, diagonals 7 9 1 3, fire 0 / 5 and Decimal.
+        Known Summer/Winter Games RAM corrections require confirmation. Browser speed and audio are not yet validated.
+    </p>
+</main>
+
+@code {
+    bool embedded;
+    bool paused;
+    string status = "Starting...";
+    IJSObjectReference? module;
+    IJSObjectReference? controller;
+
+    protected override void OnInitialized() =>
+        embedded = new Uri(Navigation.Uri).Query.Contains("embedded", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/computer.js");
+        controller = await module.InvokeAsync<IJSObjectReference>("create", "screen");
+        status = await controller.InvokeAsync<string>("status");
+        StateHasChanged();
+    }
+
+    async Task LoadCartridge(InputFileChangeEventArgs args)
+    {
+        if (controller is null)
+            return;
+        try
+        {
+            await using var stream = args.File.OpenReadStream(16 * 1024 * 1024 + 128);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            status = await controller.InvokeAsync<string>("load", args.File.Name, memory.ToArray());
+            if (!status.StartsWith("Error:", StringComparison.Ordinal) && !status.StartsWith("Load cancelled", StringComparison.Ordinal))
+                paused = false;
+        }
+        catch (Exception error) when (error is IOException or JSException)
+        {
+            status = "Error: " + error.Message;
+        }
+    }
+
+    async Task Reset()
+    {
+        if (controller is not null)
+        {
+            await controller.InvokeVoidAsync("reset");
+            status = await controller.InvokeAsync<string>("status");
+        }
+    }
+
+    async Task TogglePause()
+    {
+        if (controller is null)
+            return;
+        paused = !paused;
+        await controller.InvokeVoidAsync("pause", paused);
+        status = await controller.InvokeAsync<string>("status");
+    }
+
+    async Task ConfigureJoystick(int port, string source)
+    {
+        if (controller is not null)
+            await controller.InvokeVoidAsync("configureJoystick", port, source);
+    }
+
+    Task Contact(string name, bool down)
+    {
+        WebComputer.SetSwitch(name, down);
+        return Task.CompletedTask;
+    }
+
+    async Task ChangeTv(ChangeEventArgs args)
+    {
+        if (controller is not null && int.TryParse(args.Value?.ToString(), out int system))
+        {
+            await controller.InvokeVoidAsync("tv", system);
+            status = await controller.InvokeAsync<string>("status");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (controller is not null)
+        {
+            await controller.InvokeVoidAsync("dispose");
+            await controller.DisposeAsync();
+        }
+        if (module is not null)
+            await module.DisposeAsync();
+    }
+}

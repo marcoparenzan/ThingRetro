@@ -12,9 +12,12 @@ public interface IMasterClockedAudioCartridge
     void TickMasterClock(int boardClockHz);
 }
 
-public sealed class PokeyCartridge : IAudioCartridgePinout, IMasterClockedAudioCartridge
+public sealed class PokeyCartridge : IAudioCartridgePinout, IMasterClockedAudioCartridge, ICartridgeInspection
 {
     readonly ICartridgePinout rom;
+    public int? SelectedBank => (rom as ICartridgeInspection)?.SelectedBank;
+    public byte? Inspect(ushort address) => address is >= 0x4000 and <= 0x7fff
+        ? null : (rom as ICartridgeInspection)?.Inspect(address);
     long oscillatorPhase;
     public int OscillatorHz { get; } // Nominal board-independent oscillator, configurable per cartridge.
     public long OscillatorTicks { get; private set; }
