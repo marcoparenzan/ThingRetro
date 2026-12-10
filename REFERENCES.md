@@ -8,11 +8,11 @@ Dalla radice del repository, in PowerShell:
 ./ThingVCS7800/tools/Download-Reference.ps1
 ```
 
-Lo script scarica i file integrali in `ThingVCS7800/docs/reference/` e genera `manifest.json` con URL, data UTC e SHA256. Il primo download è stato eseguito con successo dall'assistente tramite l'utility .NET `src/ReferenceDownloader/ReferenceDownloader`; tutti e quattro i file e il manifest sono presenti. Per ripetere il download si può usare anche `dotnet run --project src/ReferenceDownloader/ReferenceDownloader -- ThingVCS7800/docs/reference` dalla radice del repository. I download usano branch mobili: il manifest identifica il contenuto scaricato, ma esecuzioni successive possono ottenere revisioni diverse. Un errore HTTP interrompe lo script senza dichiarare il download completato.
+Lo script scarica i file integrali in `ThingVCS7800/docs/reference/` e genera `manifest.json` con URL, data UTC e SHA256. Il primo download è stato eseguito con una utility .NET (`src/ReferenceDownloader`), poi rimossa e recuperabile dalla storia git. I download usano branch mobili: il manifest identifica il contenuto scaricato, ma esecuzioni successive possono ottenere revisioni diverse. Un errore HTTP interrompe lo script senza dichiarare il download completato.
 
 ## Aggiornamento MARIA/SALLY e DLI
 
-L'utility .NET scarica ora anche il driver completo Atari 7800, il catalogo software e la logica delle cartucce, oltre ai loader, MARIA e licenza: sette file, con URL/data/hash nel manifest. Usare `dotnet run --project src/ReferenceDownloader/ReferenceDownloader -- ThingVCS7800/docs/reference` per la raccolta aggiornata; lo script PowerShell storico può contenere un elenco più ristretto.
+L'utility .NET scaricava anche il driver completo Atari 7800, il catalogo software e la logica delle cartucce, oltre ai loader, MARIA e licenza: sette file, con URL/data/hash nel manifest. L'utility è stata rimossa: `manifest.json` riporta l'URL di ogni file, mentre `Download-Reference.ps1` ne scarica un elenco più ristretto.
 
 - Driver MAME: https://raw.githubusercontent.com/mamedev/mame/master/src/mame/atari/a7800.cpp — copia integrale `ThingVCS7800/docs/reference/mame-a7800-driver.cpp`. Consultato per callback HALT/DLI e note sul clock TIA/RIOT.
 - MARIA MAME: https://raw.githubusercontent.com/mamedev/mame/master/src/mame/atari/maria.cpp — consultato nuovamente per startup DMA, DLL e overhead DLI.
@@ -21,7 +21,7 @@ L'utility .NET scarica ora anche il driver completo Atari 7800, il catalogo soft
 
 ## Secondo riferimento: ProSystem/libretro
 
-Archiviate integralmente `prosystem-maria.c`, `prosystem-sally.c` e `prosystem-license.txt` in `ThingVCS7800/docs/reference`, con URL/data/SHA256 nel manifest. L'utility .NET scarica ora dieci file. Materiale GPL-2.0-or-later separato e non compilato nel progetto; nessun codice ProSystem copiato nel core.
+Archiviate integralmente `prosystem-maria.c`, `prosystem-sally.c` e `prosystem-license.txt` in `ThingVCS7800/docs/reference`, con URL/data/SHA256 nel manifest. L'utility .NET scaricava dieci file. Materiale GPL-2.0-or-later separato e non compilato nel progetto; nessun codice ProSystem copiato nel core.
 
 - https://raw.githubusercontent.com/libretro/prosystem-libretro/master/core/Maria.c
 - https://raw.githubusercontent.com/libretro/prosystem-libretro/master/core/Sally.c

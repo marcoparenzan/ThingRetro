@@ -350,7 +350,9 @@ Copia `ThingVCS7800/examples/supergame` in una nuova cartella nella root progett
 
 ## Atari 7800: misura delle fasi audio TIA
 
-`dotnet run --project src/CartridgeInspector/CartridgeInspector -- --tia-audio-diagnostic ThingVCS7800/docs/reference/tia-audio-phases` esporta ROM sintetica, WAV NTSC/PAL, risultati JSON e i primi 2048 eventi in CSV (`master_clock,phase,level`). Phase 0 acquisisce il divisore AUDF; phase 1 aggiorna il generatore funzionale. Eventi nel modello a master clock 20/164 e 76/300, periodo 456: intervalli di uscita 224/232, media 228. Il livello è logico normalizzato, non tensione misurata. Una scrittura AUDF tra le due fasi non cancella l'abilitazione già acquisita.
+> Note: the exporter (`src/CartridgeInspector`) was removed on 2026-12-10 and is only in the git history. Its outputs in `ThingVCS7800/docs/reference/tia-audio-phases` are local only.
+
+Il tool esportava ROM sintetica, WAV NTSC/PAL, risultati JSON e i primi 2048 eventi in CSV (`master_clock,phase,level`). Phase 0 acquisisce il divisore AUDF; phase 1 aggiorna il generatore funzionale. Eventi nel modello a master clock 20/164 e 76/300, periodo 456: intervalli di uscita 224/232, media 228. Il livello è logico normalizzato, non tensione misurata. Una scrittura AUDF tra le due fasi non cancella l'abilitazione già acquisita.
 
 Il riferimento del calendario è Stella Audio.hxx; i suoi file integrali e licenza sono in `ThingVCS7800/docs/reference/tia-clock`, con manifest URL/data/hash. È un confronto con un emulatore, non una misura dell'Atari 7800. Le equazioni dei polinomi restano il generatore funzionale precedente, non una traduzione completa del canale Stella; filtraggio analogico, oscillatore reale e sincronizzazione/reset hardware non sono validati. Il JSON dichiara `HardwareValidated: false`.
 
@@ -382,17 +384,13 @@ Avvia `dotnet run --project ThingVCS7800/src/ThingVCS7800.Computer`, inserisci u
 
 Puoi ascoltare e registrare contemporaneamente; mute disabilita solo l'ascolto. La registrazione funziona anche senza dispositivo audio Windows. Pausa non registra silenzio aggiuntivo. Reset, cambio cartuccia riuscito, espulsione, cambio standard video e chiusura finalizzano automaticamente. Il caricamento rifiutato non interrompe la registrazione. Il registratore cattura l'audio dopo i filtri comuni, non il DAC grezzo; confini iniziali/finali approssimati ai blocchi da 10 ms.
 
-Per una prova senza giochi: **Cartridge → Insert TIA tone/noise test ROM**. Per esportare la diagnostica headless: `dotnet run --project src/CartridgeInspector/CartridgeInspector -- --tia-audio-diagnostic ThingVCS7800/docs/reference/tia-audio-diagnostic`. L'interfaccia Windows e l'ascolto restano da verificare manualmente.
+Per una prova senza giochi: **Cartridge → Insert TIA tone/noise test ROM**. L'interfaccia Windows e l'ascolto restano da verificare manualmente.
 
 ## Atari 7800: diagnostica DLI post-render
 
-Dalla radice, con .NET 10:
+> Note: the exporter (`src/CartridgeInspector`) was removed on 2026-12-10 and is only in the git history.
 
-```powershell
-dotnet run --project src/CartridgeInspector/CartridgeInspector -- --dli-diagnostic ThingVCS7800/docs/reference/dli-diagnostic
-```
-
-Esegue una **diagnostica sintetica NTSC**, restituisce exit code 0 solo se le verifiche passano e salva ROM raw generata e risultato JSON nella cartella indicata. Attesi su due frame: 482 eventi DLI, contatore handler 226 (482 modulo 256), 8194 master clock di overhead e zero clamp/troncamenti.
+Il tool eseguiva una **diagnostica sintetica NTSC**, restituiva exit code 0 solo se le verifiche passavano e salvava ROM raw generata e risultato JSON nella cartella indicata. Attesi su due frame: 482 eventi DLI, contatore handler 226 (482 modulo 256), 8194 master clock di overhead e zero clamp/troncamenti.
 
 La ROM è `ThingVCS7800/docs/reference/dli-diagnostic/post-render-dli-ntsc.bin`, apribile nel Computer con standard Auto/NTSC. Non è una ROM diagnostica esterna: esclude il DLI iniziale per isolare le transizioni post-render. La durata dell'impulso NMI e il timing iniziale restano provvisori. Il test separato con startup DLI attivo documenta una coalescenza nel modello corrente (242 segnali, 241 handler per frame), non un comportamento hardware certificato.
 

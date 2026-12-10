@@ -1,8 +1,6 @@
 # DLI timing matrix — synthetic, not hardware certification
 
-```powershell
-dotnet run --project src/CartridgeInspector/CartridgeInspector -- --dli-matrix ThingVCS7800/docs/reference/dli-matrix
-```
+These are archived results: the exporter (`src/CartridgeInspector`) was removed from the repository on 2026-12-10; it is in the git history (option `--dli-matrix`).
 
 Exports four generated raw ROMs and dli-matrix.json. JSON records each DLI master clock, scanline, dot and HALT. Handler counts accumulate byte-counter deltas across board ticks so wrapping cannot conceal missing interrupts.
 

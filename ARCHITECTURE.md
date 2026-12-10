@@ -157,7 +157,7 @@ Unlike the earlier aggregate-budget MAME approximation, the sequencer must alloc
 
 MARIA now owns two 160-cell line-RAM banks. At each visible line start it swaps banks, clears and prepares the write bank from the display list, and outputs the previous bank. Thus the first visible line is backdrop and the first DMA result appears one scanline later. Palette and read-mode selection remain live at pixel output time. Both banks are cleared on reset and before the visible region to prevent previous-frame leakage. This buffer arrangement is now fed by the master-clock sequencer described above; exact hardware DLI/electrical timing remains unvalidated.
 
-Synthetic tests cover the one-line delay, post-fetch graphics writes, live palette changes, reset and vertical-blank clearing. Existing graphic-mode tests now sample the buffered row. A 180-frame run of the attached Summer Games ROM still reports 22 truncated lines per steady-state frame; double buffering does not fix that counter and game compatibility remains unvalidated. The headless reproduction framebuffer is generated at `ThingVCS7800/docs/reference/summer-games-repro.ppm` using CartridgeInspector.
+Synthetic tests cover the one-line delay, post-fetch graphics writes, live palette changes, reset and vertical-blank clearing. Existing graphic-mode tests now sample the buffered row. A 180-frame run of the attached Summer Games ROM still reports 22 truncated lines per steady-state frame; double buffering does not fix that counter and game compatibility remains unvalidated. The headless reproduction framebuffer is generated at `ThingVCS7800/docs/reference/summer-games-repro.ppm` using the CartridgeInspector tool (since removed, see the git history).
 
 ### Winter Games cartridge identity correction
 
