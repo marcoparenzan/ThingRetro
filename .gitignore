@@ -13,5 +13,9 @@ src/ProjectRelocator/
 # User-supplied cartridges and game-derived local captures
 *.a78
 *.nes
-ops/references/*-repro.ppm
-ops/references/*-repro.ppm.dma.txt
+ThingVCS7800/docs/reference/*-repro.ppm
+ThingVCS7800/docs/reference/*-repro.ppm.dma.txt
+
+# Downloaded or generated Atari reference material (third-party licences)
+ThingVCS7800/docs/reference/tia-clock/
+ThingVCS7800/docs/reference/tia-audio-phases/

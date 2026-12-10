@@ -26,7 +26,7 @@ public sealed class SampleTests
             root = root.Parent;
         Assert.NotNull(root);
         string sources = Path.Combine(root.FullName, "ThingVCS7800", "src", "Samples");
-        string manifest = Path.Combine(root.FullName, "ops", "atari7800", "samples", name, Project.ManifestName);
+        string manifest = Path.Combine(root.FullName, "ThingVCS7800", "src", "Samples", "manifests", name, Project.ManifestName);
         string folder = Path.Combine(Path.GetTempPath(), "thing7800-sample-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
@@ -41,7 +41,7 @@ public sealed class SampleTests
                     File.Copy(Path.Combine(sources, $"supergame-bank{bank}.asm"), Path.Combine(folder, $"supergame-bank{bank}.asm"));
             Assert.True(File.Exists(manifest), "Missing sample manifest: " + manifest);
             File.Copy(manifest, Path.Combine(folder, Project.ManifestName));
-            var indexed = SampleProjects.Read(Path.Combine(root.FullName, "ops", "atari7800", "samples", "samples.json"));
+            var indexed = SampleProjects.Read(Path.Combine(root.FullName, "ThingVCS7800", "src", "Samples", "manifests", "samples.json"));
             Assert.Equal(11, indexed.Count);
             Assert.Single(indexed, item => item.Name == name);
             var project = new Project(name, folder);

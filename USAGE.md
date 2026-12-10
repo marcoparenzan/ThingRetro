@@ -59,10 +59,10 @@ The Build library exposes the same settings via `MariaImageConverter.Convert(ima
 
 ## Verified Atari 7800 teaching samples
 
-`ThingVCS7800/src/Samples` contains the teaching assembly sources and shared display includes. Manifests and the ten-entry index live in `ops/atari7800/samples`; those manifest directories alone are **not** complete buildable projects. Stage them first into a new folder (the script refuses existing destinations):
+`ThingVCS7800/src/Samples` contains the teaching assembly sources and shared display includes. Manifests and the ten-entry index live in `ThingVCS7800/src/Samples/manifests`; those manifest directories alone are **not** complete buildable projects. Stage them first into a new folder (the script refuses existing destinations):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File ops/atari7800/Stage-Samples.ps1 -OutputRoot "$env:TEMP\Thing7800Teaching"
+powershell -NoProfile -ExecutionPolicy Bypass -File ThingVCS7800/tools/Stage-Samples.ps1 -OutputRoot "$env:TEMP\Thing7800Teaching"
 dotnet run --project ThingVCS7800/src/ThingVCS7800.Cli/ThingVCS7800.Cli -- build "$env:TEMP\Thing7800Teaching\backdrop\thingvcs7800.json"
 ```
 
@@ -90,7 +90,7 @@ dotnet test ThingVCS7800/src/ThingVCS7800.Web.Tests/ThingVCS7800.Web.Tests/Thing
 dotnet test ThingVCS7800/src/ThingVCS7800.Web.Tests/ThingVCS7800.Web.Tests/ThingVCS7800.Web.Tests.csproj -c Release --no-build
 ```
 
-**POKEY projects:** set `"pokeyAddress": 16384` ($4000) with `Linear` 16/32 KiB or `SuperGame` 64/128 KiB. This is a cartridge capability, not a separate mapper. `SuperGameRam` with POKEY and other POKEY addresses are rejected. Omitted/zero means no POKEY, preserving old builds. The `pokey` sample uses the chip for a tone; tests check captured PCM near 999 Hz, retuning near 499 Hz and silence after muting/filter settling. These measurements verify the implemented model, not hardware or browser listening. All eleven samples are staged without overwrite by `ops/atari7800/Stage-Samples.ps1`; its isolated smoke test passed. This collection does not complete the overall completion plan.
+**POKEY projects:** set `"pokeyAddress": 16384` ($4000) with `Linear` 16/32 KiB or `SuperGame` 64/128 KiB. This is a cartridge capability, not a separate mapper. `SuperGameRam` with POKEY and other POKEY addresses are rejected. Omitted/zero means no POKEY, preserving old builds. The `pokey` sample uses the chip for a tone; tests check captured PCM near 999 Hz, retuning near 499 Hz and silence after muting/filter settling. These measurements verify the implemented model, not hardware or browser listening. All eleven samples are staged without overwrite by `ThingVCS7800/tools/Stage-Samples.ps1`; its isolated smoke test passed. This collection does not complete the overall completion plan.
 
 
 ## MARIA memory inspection
@@ -137,14 +137,14 @@ The former Monaco initialization failure is fixed. Real Edge/CDP acceptance now 
 To run the application from the repository root:
 
 ```powershell
-.\ops\atari7800\Start-Studio.ps1
+.\ThingVCS7800\tools\Start-Studio.ps1
 ```
 
-Open http://localhost:5078. To reproduce the automatic browser workflow, run `dotnet msbuild ops/atari7800/Verify-Studio.proj -t:CaptureBrowser`. The image `ops/atari7800/validation/studio-run-verified.png` is from the real browser run. Earlier failure entries below are retained as diagnosis history, not current acceptance status. This does not validate audible output, gameplay or all advanced editor features.
+Open http://localhost:5078. To reproduce the automatic browser workflow, run `dotnet msbuild ThingVCS7800/tools/Verify-Studio.proj -t:CaptureBrowser`. The image `D:/Dev/BuildArtifacts/ThingVCS7800/validation/studio-run-verified.png` is from the real browser run. Earlier failure entries below are retained as diagnosis history, not current acceptance status. This does not validate audible output, gameplay or all advanced editor features.
 
 ## Real browser acceptance
 
-`dotnet msbuild ops/atari7800/Verify-Studio.proj -t:CaptureBrowser` uses installed Edge DevTools Protocol, not a fixed virtual-time screenshot. With Release Studio already built and the Computer already published, run the narrower `dotnet msbuild ops/atari7800/Verify-Studio.proj -t:Screenshots` (no browser downloads or republish). It validates image loading and standalone WASM canvas, then creates a Display project through the UI, opens Monaco, performs F5 Build/Run, and inspects a real memory snapshot/DLL. Existing screenshots remain under `ops/atari7800/validation`.
+`dotnet msbuild ThingVCS7800/tools/Verify-Studio.proj -t:CaptureBrowser` uses installed Edge DevTools Protocol, not a fixed virtual-time screenshot. With Release Studio already built and the Computer already published, run the narrower `dotnet msbuild ThingVCS7800/tools/Verify-Studio.proj -t:Screenshots` (no browser downloads or republish). It validates image loading and standalone WASM canvas, then creates a Display project through the UI, opens Monaco, performs F5 Build/Run, and inspects a real memory snapshot/DLL. Existing screenshots remain under `D:/Dev/BuildArtifacts/ThingVCS7800/validation`.
 
 **Snapshot export acceptance passed with the actual Screenshots target.** After retaining those original checks, the probe changes only the Smoke-owned temporary project's source to a controlled eight-row indirect Display fixture (direct Display generates one-row zones, which are intentionally not exportable). Studio builds/runs this fixture normally; Memory → Snapshot → Export snapshot MARIA captures and exports through the actual browser pipeline. The probe checks the Captures links against real `.maria.json` and `.report.txt` files, verifies exact graphics bytes and all eight original palette latches, opens the asset's loaded tile editor/preview, then opens the saved provenance report in Monaco. No snapshot/store injection or user-project modification occurs. Projects and the temporary Edge profile are deleted after the check.
 
@@ -161,8 +161,8 @@ The current asset-v2 codec supports 160A/160B/320A–D, with preview tests again
 The CLI uses the same build library as Studio:
 
 ```powershell
-dotnet run --project ThingVCS7800/src/ThingVCS7800.Cli/ThingVCS7800.Cli -- build ops/examples/atari7800-supergame/thingvcs7800.json
-dotnet run --project ThingVCS7800/src/ThingVCS7800.Cli/ThingVCS7800.Cli -- inspect ops/examples/atari7800-supergame/game.a78
+dotnet run --project ThingVCS7800/src/ThingVCS7800.Cli/ThingVCS7800.Cli -- build ThingVCS7800/examples/supergame/thingvcs7800.json
+dotnet run --project ThingVCS7800/src/ThingVCS7800.Cli/ThingVCS7800.Cli -- inspect ThingVCS7800/examples/supergame/game.a78
 dotnet run --project ThingVCS7800/src/ThingVCS7800.Cli/ThingVCS7800.Cli -- asm path/to/main.asm path/to/main.bin
 ```
 
@@ -171,7 +171,7 @@ dotnet run --project ThingVCS7800/src/ThingVCS7800.Cli/ThingVCS7800.Cli -- asm p
 For repeatable Release validation including HTTP endpoints:
 
 ```powershell
-dotnet msbuild ops/atari7800/Verify-Studio.proj -t:Verify
+dotnet msbuild ThingVCS7800/tools/Verify-Studio.proj -t:Verify
 ```
 
 This starts a temporary Studio on port 15078 and stops it after the HTTP checks. It is not a visual browser test.
@@ -181,7 +181,7 @@ This starts a temporary Studio on port 15078 and stops it after the HTTP checks.
 From the ThingRetro root, in PowerShell:
 
 ```powershell
-.\ops\atari7800\Start-Studio.ps1
+.\ThingVCS7800\tools\Start-Studio.ps1
 ```
 
 This builds the Atari solution, runs its tests, publishes the WASM Computer with AOT, then starts Studio at `http://localhost:5078`. The standalone Computer is served at `http://localhost:5078/computer/`. Stop with Ctrl+C. The workload must already be installed; the script does not install tools or change package sources.
@@ -346,13 +346,13 @@ Default esplicito della preview lineare: DLL `$C100`, liste `$C400`, grafica `$C
 
 ### Esempio SuperGame
 
-Copia `ops/examples/atari7800-supergame` in una nuova cartella nella root progetti mostrata nella pagina Projects. Apri il progetto, poi Build/Run. La routine fissa seleziona bank 1: sfondo Atari `$86`, marker RAM `$2200 = $86` e tono TIA. Per ascoltare usa il Computer desktop con la `game.a78` prodotta; il web non riproduce ancora audio. È una diagnostica statica, non un gioco né una prova di timing hardware.
+Copia `ThingVCS7800/examples/supergame` in una nuova cartella nella root progetti mostrata nella pagina Projects. Apri il progetto, poi Build/Run. La routine fissa seleziona bank 1: sfondo Atari `$86`, marker RAM `$2200 = $86` e tono TIA. Per ascoltare usa il Computer desktop con la `game.a78` prodotta; il web non riproduce ancora audio. È una diagnostica statica, non un gioco né una prova di timing hardware.
 
 ## Atari 7800: misura delle fasi audio TIA
 
-`dotnet run --project src/CartridgeInspector/CartridgeInspector -- --tia-audio-diagnostic ops/references/tia-audio-phases` esporta ROM sintetica, WAV NTSC/PAL, risultati JSON e i primi 2048 eventi in CSV (`master_clock,phase,level`). Phase 0 acquisisce il divisore AUDF; phase 1 aggiorna il generatore funzionale. Eventi nel modello a master clock 20/164 e 76/300, periodo 456: intervalli di uscita 224/232, media 228. Il livello è logico normalizzato, non tensione misurata. Una scrittura AUDF tra le due fasi non cancella l'abilitazione già acquisita.
+`dotnet run --project src/CartridgeInspector/CartridgeInspector -- --tia-audio-diagnostic ThingVCS7800/docs/reference/tia-audio-phases` esporta ROM sintetica, WAV NTSC/PAL, risultati JSON e i primi 2048 eventi in CSV (`master_clock,phase,level`). Phase 0 acquisisce il divisore AUDF; phase 1 aggiorna il generatore funzionale. Eventi nel modello a master clock 20/164 e 76/300, periodo 456: intervalli di uscita 224/232, media 228. Il livello è logico normalizzato, non tensione misurata. Una scrittura AUDF tra le due fasi non cancella l'abilitazione già acquisita.
 
-Il riferimento del calendario è Stella Audio.hxx; i suoi file integrali e licenza sono in `ops/references/tia-clock`, con manifest URL/data/hash. È un confronto con un emulatore, non una misura dell'Atari 7800. Le equazioni dei polinomi restano il generatore funzionale precedente, non una traduzione completa del canale Stella; filtraggio analogico, oscillatore reale e sincronizzazione/reset hardware non sono validati. Il JSON dichiara `HardwareValidated: false`.
+Il riferimento del calendario è Stella Audio.hxx; i suoi file integrali e licenza sono in `ThingVCS7800/docs/reference/tia-clock`, con manifest URL/data/hash. È un confronto con un emulatore, non una misura dell'Atari 7800. Le equazioni dei polinomi restano il generatore funzionale precedente, non una traduzione completa del canale Stella; filtraggio analogico, oscillatore reale e sincronizzazione/reset hardware non sono validati. Il JSON dichiara `HardwareValidated: false`.
 
 Per la validazione hardware servono la stessa ROM eseguita su una scheda identificata (regione/revisione), acquisizioni con frequenza di campionamento e punto di misura documentati, e tracce temporali dei segnali per DMA/HALT/NMI. WAV sintetici e test non sostituiscono queste acquisizioni. Non modificare timing DLI sulla base dell'ascolto o del solo confronto con un altro emulatore.
 
@@ -382,19 +382,19 @@ Avvia `dotnet run --project ThingVCS7800/src/ThingVCS7800.Computer`, inserisci u
 
 Puoi ascoltare e registrare contemporaneamente; mute disabilita solo l'ascolto. La registrazione funziona anche senza dispositivo audio Windows. Pausa non registra silenzio aggiuntivo. Reset, cambio cartuccia riuscito, espulsione, cambio standard video e chiusura finalizzano automaticamente. Il caricamento rifiutato non interrompe la registrazione. Il registratore cattura l'audio dopo i filtri comuni, non il DAC grezzo; confini iniziali/finali approssimati ai blocchi da 10 ms.
 
-Per una prova senza giochi: **Cartridge → Insert TIA tone/noise test ROM**. Per esportare la diagnostica headless: `dotnet run --project src/CartridgeInspector/CartridgeInspector -- --tia-audio-diagnostic ops/references/tia-audio-diagnostic`. L'interfaccia Windows e l'ascolto restano da verificare manualmente.
+Per una prova senza giochi: **Cartridge → Insert TIA tone/noise test ROM**. Per esportare la diagnostica headless: `dotnet run --project src/CartridgeInspector/CartridgeInspector -- --tia-audio-diagnostic ThingVCS7800/docs/reference/tia-audio-diagnostic`. L'interfaccia Windows e l'ascolto restano da verificare manualmente.
 
 ## Atari 7800: diagnostica DLI post-render
 
 Dalla radice, con .NET 10:
 
 ```powershell
-dotnet run --project src/CartridgeInspector/CartridgeInspector -- --dli-diagnostic ops/references/dli-diagnostic
+dotnet run --project src/CartridgeInspector/CartridgeInspector -- --dli-diagnostic ThingVCS7800/docs/reference/dli-diagnostic
 ```
 
 Esegue una **diagnostica sintetica NTSC**, restituisce exit code 0 solo se le verifiche passano e salva ROM raw generata e risultato JSON nella cartella indicata. Attesi su due frame: 482 eventi DLI, contatore handler 226 (482 modulo 256), 8194 master clock di overhead e zero clamp/troncamenti.
 
-La ROM è `ops/references/dli-diagnostic/post-render-dli-ntsc.bin`, apribile nel Computer con standard Auto/NTSC. Non è una ROM diagnostica esterna: esclude il DLI iniziale per isolare le transizioni post-render. La durata dell'impulso NMI e il timing iniziale restano provvisori. Il test separato con startup DLI attivo documenta una coalescenza nel modello corrente (242 segnali, 241 handler per frame), non un comportamento hardware certificato.
+La ROM è `ThingVCS7800/docs/reference/dli-diagnostic/post-render-dli-ntsc.bin`, apribile nel Computer con standard Auto/NTSC. Non è una ROM diagnostica esterna: esclude il DLI iniziale per isolare le transizioni post-render. La durata dell'impulso NMI e il timing iniziale restano provvisori. Il test separato con startup DLI attivo documenta una coalescenza nel modello corrente (242 segnali, 241 handler per frame), non un comportamento hardware certificato.
 
 ## ThingNES usage
 

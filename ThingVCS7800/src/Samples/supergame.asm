@@ -1,4 +1,4 @@
-; Four-bank SuperGame, based on Templates.SuperGameExample/ops/examples.
+; Four-bank SuperGame, based on Templates.SuperGameExample/examples.
 ; Last bank remains fixed at $C000. Calls use the real linker's .farcall ABI.
 ; $2400 is the bank shadow; $F000-$F7FF in the fixed bank is reserved to support stubs.
 * = $c000

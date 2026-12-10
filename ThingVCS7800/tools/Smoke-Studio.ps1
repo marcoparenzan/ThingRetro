@@ -39,7 +39,7 @@ try {
         & dotnet test $probeTests -c Release
         if($LASTEXITCODE -ne 0){throw 'BrowserCheck isolation / persisted export validation tests failed'}
         Write-Output "Browser snapshot export staging (isolated, deleted after check): $testProjects"
-        & dotnet run --project $probe -c Release -- $baseUrl (Join-Path $root 'ops/atari7800/validation') $testProjects
+        & dotnet run --project $probe -c Release -- $baseUrl (Join-Path $artifacts 'validation') $testProjects
         if($LASTEXITCODE -ne 0){throw 'Browser readiness / snapshot MARIA export check failed; see stage diagnostics above'}
     }
 } finally {

@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $sources = Join-Path $repo 'ThingVCS7800/src/Samples'
-$manifests = Join-Path $PSScriptRoot 'samples'
+$manifests = Join-Path $PSScriptRoot '../src/Samples/manifests'
 $destination = [IO.Path]::GetFullPath($OutputRoot)
 if (Test-Path -LiteralPath $destination) {
     throw "Destination already exists; choose a new folder to avoid overwriting projects: $destination"

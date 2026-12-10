@@ -1,7 +1,7 @@
 # Synthetic TIA audio diagnostic
 
 ```powershell
-dotnet run --project src/CartridgeInspector/CartridgeInspector -- --tia-audio-diagnostic ops/references/tia-audio-diagnostic
+dotnet run --project src/CartridgeInspector/CartridgeInspector -- --tia-audio-diagnostic ThingVCS7800/docs/reference/tia-audio-diagnostic
 ```
 
 Outputs: generated raw 16 KiB ROM `tia-tone-noise.bin`, `tia-Ntsc.wav`, `tia-Pal.wav` and `result.json`. WAVs contain one emulated second, PCM16 mono at 44100 Hz, passed through the common AudioPort resampling/DC-removal stage. The ROM programs channel 0 pure tone (AUDC=4, AUDF=7, AUDV=15), channel 1 polynomial noise (8,3,6), backdrop colour, then loops. Writes are executed by SALLY, not injected directly into chip registers.

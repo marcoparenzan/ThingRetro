@@ -1,4 +1,4 @@
-param([string]$OutputDirectory = (Join-Path $PSScriptRoot 'references'))
+param([string]$OutputDirectory = (Join-Path $PSScriptRoot '../docs/reference'))
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $sources = @(
