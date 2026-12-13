@@ -12,6 +12,7 @@
     <Version>0.5.0</Version>
     <PackageId>ThingRetroEmu</PackageId>
     <Description>Sockets, buses, cables, media and the chips of other makers (WD1770) of the Thing emulators; the MOS chips are in ThingMOS</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>

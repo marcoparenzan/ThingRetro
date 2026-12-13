@@ -13,6 +13,7 @@
     <Version>0.1.0</Version>
     <PackageId>ThingMOS</PackageId>
     <Description>The MOS Technology and CSG chips as components: 6502, 6510, 4510, 6526, 8520, 6522, 6581, 6569, VIC-III, DMAgic, F011, and their assembler</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>
